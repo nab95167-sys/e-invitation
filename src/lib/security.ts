@@ -145,6 +145,6 @@ export const ALLOWED_AUDIO_TYPES = [
   "audio/opus",
 ];
 
-export const MAX_PHOTO_SIZE = 35 * 1024 * 1024; // 35MB for high-res modern photos
+export const MAX_PHOTO_SIZE = 60 * 1024 * 1024; // 60MB for modern high-res camera photos
 export const MAX_AUDIO_SIZE = 60 * 1024 * 1024; // 60MB
 export const MAX_VIDEO_SIZE = 120 * 1024 * 1024; // 120MB
