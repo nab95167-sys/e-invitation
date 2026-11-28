@@ -28,6 +28,7 @@ export default async function SettingsPage() {
     prisma.event.count().catch(() => 0),
     prisma.event.findFirst({
       where: session?.role === "SUPERADMIN" ? {} : { userId: session?.userId },
+      orderBy: { updatedAt: "desc" },
       select: { id: true, telegramBotToken: true, telegramChatId: true },
     }).catch(() => null),
   ]);

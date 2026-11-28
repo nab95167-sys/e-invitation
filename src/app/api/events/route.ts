@@ -31,6 +31,7 @@ export async function GET(req: NextRequest) {
       // Fallback: If not found by custom slug, gracefully return the active published wedding event
       if (!event) {
         event = await prisma.event.findFirst({
+          orderBy: { updatedAt: "desc" },
           include: {
             media: { orderBy: { sortOrder: "asc" } },
             _count: {
@@ -49,6 +50,7 @@ export async function GET(req: NextRequest) {
     const session = await getSession();
     const event = await prisma.event.findFirst({
       where: session && session.role !== "SUPERADMIN" ? { userId: session.userId } : {},
+      orderBy: { updatedAt: "desc" },
       include: {
         media: true,
         _count: {
@@ -190,6 +192,21 @@ export async function PUT(req: NextRequest) {
         where: { NOT: { id } },
         data: { theme },
       }).catch((e) => console.warn("Sync theme to other events notice:", e?.message));
+    }
+
+    // Sync wedding photos to all events so any slug opened by the user or guests displays the exact same photos
+    if (coverImageUrl || couplePhotoUrl || groomPhotoUrl || bridePhotoUrl || venuePhotoUrl || mapQrUrl) {
+      await prisma.event.updateMany({
+        where: { NOT: { id } },
+        data: {
+          ...(coverImageUrl !== undefined && { coverImageUrl }),
+          ...(couplePhotoUrl !== undefined && { couplePhotoUrl }),
+          ...(groomPhotoUrl !== undefined && { groomPhotoUrl }),
+          ...(bridePhotoUrl !== undefined && { bridePhotoUrl }),
+          ...(venuePhotoUrl !== undefined && { venuePhotoUrl }),
+          ...(mapQrUrl !== undefined && { mapQrUrl }),
+        },
+      }).catch((e) => console.warn("Sync photos to other events notice:", e?.message));
     }
 
     // Sync telegram credentials to all events so instant alerts work regardless of URL slug

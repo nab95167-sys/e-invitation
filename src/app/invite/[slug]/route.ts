@@ -152,6 +152,35 @@ export async function GET(
       `<span id="names-en">${groomEn}  &  ${brideEn}</span>`
     );
 
+    // SSR Replacement for Cover and Couple Photos
+    if (event?.coverImageUrl) {
+      const cover = event.coverImageUrl;
+      html = html.replace(
+        /<img class="gate__bg-blur"[^>]*>/i,
+        `<img class="gate__bg-blur" src="${cover}" alt="" />`
+      );
+      html = html.replace(
+        /<img class="gate__bg-main"[^>]*>/i,
+        `<img class="gate__bg-main" src="${cover}" srcset="${cover}" sizes="100vw" alt="" />`
+      );
+      html = html.replace(
+        /<img class="hero__media-blur"[^>]*>/i,
+        `<img class="hero__media-blur" src="${cover}" alt="" />`
+      );
+      html = html.replace(
+        /<img src="\/img\/hero-2000\.webp"[^>]*>/i,
+        `<img src="${cover}" srcset="${cover}" sizes="100vw" alt="Wedding Cover" fetchpriority="high" />`
+      );
+    }
+
+    if (event?.couplePhotoUrl) {
+      const couple = event.couplePhotoUrl;
+      html = html.replace(
+        /<img src="\/img\/cozy-2000\.webp"[^>]*>/i,
+        `<img src="${couple}" srcset="${couple}" sizes="100vw" alt="Couple" />`
+      );
+    }
+
     // 6. Preload SSR data into window.__SSR_EVENT__ and window.__SSR_GUEST_NAME__
     const ssrData = `<script>
       window.__SSR_SLUG__ = ${JSON.stringify(slug || "")};

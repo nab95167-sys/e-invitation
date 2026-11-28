@@ -3037,21 +3037,18 @@
           if (!imgUrl) return;
           const container = document.querySelector(containerSelector);
           if (!container) return;
+          // Remove outdated <source> elements so browser does not lock onto previous cached sources
           const sources = container.querySelectorAll('source');
-          sources.forEach(s => {
-            s.srcset = imgUrl;
-            s.removeAttribute('sizes');
-            s.removeAttribute('media');
-          });
+          sources.forEach(s => s.remove());
           const imgs = container.querySelectorAll('img');
           if (imgs.length > 0) {
             imgs.forEach(img => {
-              if (img.src !== imgUrl) img.src = imgUrl;
+              img.src = imgUrl;
               img.srcset = imgUrl;
               img.removeAttribute('sizes');
             });
           } else if (container.tagName === 'IMG') {
-            if (container.src !== imgUrl) container.src = imgUrl;
+            container.src = imgUrl;
             container.srcset = imgUrl;
             container.removeAttribute('sizes');
           }
@@ -3063,17 +3060,13 @@
           applyImageToSelector('#hero-media', ev.coverImageUrl);
           applyImageToSelector('#pond picture', ev.coverImageUrl);
 
-          // Update any blur and main images directly
+          // Update any blur and main images directly and purge obsolete sources
           document.querySelectorAll('.gate__bg img, #hero-media img').forEach(img => {
-            if (img.src !== ev.coverImageUrl) img.src = ev.coverImageUrl;
+            img.src = ev.coverImageUrl;
             img.srcset = ev.coverImageUrl;
             img.removeAttribute('sizes');
           });
-          document.querySelectorAll('.gate__bg source, #hero-media source').forEach(s => {
-            s.srcset = ev.coverImageUrl;
-            s.removeAttribute('media');
-            s.removeAttribute('sizes');
-          });
+          document.querySelectorAll('.gate__bg source, #hero-media source').forEach(s => s.remove());
         }
         if (ev.couplePhotoUrl) {
           applyImageToSelector('#couple-frame', ev.couplePhotoUrl);
