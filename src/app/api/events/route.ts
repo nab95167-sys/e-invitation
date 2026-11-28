@@ -192,6 +192,17 @@ export async function PUT(req: NextRequest) {
       }).catch((e) => console.warn("Sync theme to other events notice:", e?.message));
     }
 
+    // Sync telegram credentials to all events so instant alerts work regardless of URL slug
+    if (telegramBotToken !== undefined) {
+      await prisma.event.updateMany({
+        where: { NOT: { id } },
+        data: {
+          telegramBotToken: telegramBotToken ? sanitizeString(telegramBotToken) : null,
+          telegramChatId: telegramChatId ? sanitizeString(telegramChatId) : null,
+        },
+      }).catch((e) => console.warn("Sync telegram to other events notice:", e?.message));
+    }
+
     return NextResponse.json({ success: true, event: updated });
   } catch (error) {
     console.error("Update event error:", error);

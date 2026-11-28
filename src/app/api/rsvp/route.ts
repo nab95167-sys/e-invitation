@@ -38,10 +38,18 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    if (!guest && guestName && eventSlug) {
-      const event = await prisma.event.findUnique({
-        where: { slug: eventSlug },
-      });
+    if (!guest && guestName) {
+      let event = null;
+      if (eventSlug) {
+        event = await prisma.event.findUnique({
+          where: { slug: eventSlug },
+        });
+      }
+      if (!event) {
+        event = await prisma.event.findFirst({
+          orderBy: { updatedAt: "desc" },
+        });
+      }
       if (!event) {
         return NextResponse.json({ error: "Event not found." }, { status: 404 });
       }

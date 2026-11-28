@@ -72,6 +72,12 @@ export async function POST(req: NextRequest) {
     }
 
     if (!event) {
+      event = await prisma.event.findFirst({
+        orderBy: { updatedAt: "desc" },
+      });
+    }
+
+    if (!event) {
       return NextResponse.json({ error: "Event not found" }, { status: 404 });
     }
 

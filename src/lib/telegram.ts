@@ -59,6 +59,21 @@ export async function sendTelegramNotification(
           } catch {}
         }
       }
+
+      // If still not found, check ANY other configured event in the database
+      if (!token || !chatId) {
+        const anyConfigured = await prisma.event.findFirst({
+          where: {
+            telegramBotToken: { not: null },
+            telegramChatId: { not: null },
+          },
+          select: { telegramBotToken: true, telegramChatId: true },
+        });
+        if (anyConfigured) {
+          token = token || anyConfigured.telegramBotToken || undefined;
+          chatId = chatId || anyConfigured.telegramChatId || undefined;
+        }
+      }
     } catch (dbErr) {
       console.warn("Notice: could not load event telegram config from DB:", dbErr);
     }

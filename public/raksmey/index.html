@@ -969,6 +969,102 @@
       background: #7633be !important;
       color: #ffffff !important;
     }
+
+    /* Gate background: Full containment for cover photo + ambient blur extension */
+    .gate__bg {
+      position: absolute !important;
+      inset: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      overflow: hidden !important;
+      background: radial-gradient(circle at center, #1e0b36 0%, #0d0418 100%) !important;
+      z-index: 0 !important;
+    }
+    .gate__bg-blur {
+      position: absolute !important;
+      inset: -10% !important;
+      width: 120% !important;
+      height: 120% !important;
+      max-width: none !important;
+      object-fit: cover !important;
+      object-position: center 25% !important;
+      filter: blur(28px) brightness(0.35) saturate(1.25) !important;
+      transform: scale(1.08) !important;
+      pointer-events: none !important;
+      z-index: 0 !important;
+    }
+    .gate__bg-picture {
+      position: absolute !important;
+      inset: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      z-index: 1 !important;
+    }
+    .gate__bg img.gate__bg-main,
+    .gate__bg picture img,
+    .gate__bg > img:not(.gate__bg-blur) {
+      position: absolute !important;
+      inset: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      max-width: 100vw !important;
+      max-height: 100vh !important;
+      object-fit: contain !important;
+      object-position: center center !important;
+      transform: none !important;
+      filter: brightness(0.72) drop-shadow(0 15px 40px rgba(0,0,0,0.85)) !important;
+      z-index: 1 !important;
+    }
+
+    /* Hero media: Full containment for cover photo + atmospheric ambient blur */
+    .hero__media {
+      position: absolute !important;
+      inset: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      overflow: hidden !important;
+      background: radial-gradient(circle at center, #1b0a30 0%, #0c0416 100%) !important;
+    }
+    .hero__media-blur {
+      position: absolute !important;
+      inset: -10% !important;
+      width: 120% !important;
+      height: 120% !important;
+      max-width: none !important;
+      object-fit: cover !important;
+      object-position: center 25% !important;
+      filter: blur(28px) brightness(0.38) saturate(1.25) !important;
+      transform: scale(1.08) !important;
+      pointer-events: none !important;
+      z-index: 0 !important;
+    }
+    .hero__media picture {
+      position: absolute !important;
+      inset: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      z-index: 1 !important;
+    }
+    .hero__media picture img,
+    .hero__media img:not(.hero__media-blur) {
+      position: absolute !important;
+      inset: 0 !important;
+      width: 100% !important;
+      height: 100% !important;
+      max-width: 100vw !important;
+      max-height: 100vh !important;
+      object-fit: contain !important;
+      object-position: center center !important;
+      transform: none !important;
+      filter: drop-shadow(0 15px 45px rgba(0,0,0,0.85)) !important;
+      z-index: 1 !important;
+    }
   </style>
   <script>
     // Safeguard audio volume property against negative floating point values
@@ -1019,10 +1115,13 @@
 
   <!-- 0b · ENVELOPE GATE -->
   <div class="gate" id="gate" role="dialog" aria-modal="true" aria-labelledby="gate-guest">
-    <picture class="gate__bg" aria-hidden="true">
-      <source media="(max-aspect-ratio: 1/1)" srcset="/img/words-640.webp 640w, /img/words-1280.webp 1280w" sizes="100vw" />
-      <img src="/img/cozy-1280.webp" srcset="/img/cozy-1280.webp 1280w, /img/cozy-2000.webp 2000w" sizes="100vw" alt="" />
-    </picture>
+    <div class="gate__bg" aria-hidden="true">
+      <img class="gate__bg-blur" src="/img/cozy-1280.webp" alt="" />
+      <picture class="gate__bg-picture">
+        <source media="(max-aspect-ratio: 1/1)" srcset="/img/words-640.webp 640w, /img/words-1280.webp 1280w" sizes="100vw" />
+        <img class="gate__bg-main" src="/img/cozy-1280.webp" srcset="/img/cozy-1280.webp 1280w, /img/cozy-2000.webp 2000w" sizes="100vw" alt="" />
+      </picture>
+    </div>
     <svg class="gate__florals emboss" id="gate-florals" viewBox="0 0 400 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true"></svg>
     <div class="gate__stage">
       <div class="gate__invite" style="text-align:center">
@@ -1070,6 +1169,7 @@
     <!-- 1 · COVER / HERO (ធៀបការ over the photo) -->
     <section class="hero cover" id="hero" aria-label="Wedding invitation cover">
       <div class="hero__media" id="hero-media">
+        <img class="hero__media-blur" src="/img/hero-2000.webp" alt="" />
         <picture>
           <source media="(max-aspect-ratio: 1/1)" srcset="/img/hero-m-640.webp 640w, /img/hero-m-1280.webp 1280w, /img/hero-m-2000.webp 2000w" sizes="100vw" />
           <img src="/img/hero-2000.webp" srcset="/img/hero-1280.webp 1280w, /img/hero-2000.webp 2000w" sizes="100vw" alt="រស្មី និង ភក្ដី បណ្តែតប្រទីបផ្កាឈូកនៅស្រះឈូក · The couple floating lotus lanterns on the pond" fetchpriority="high" />
@@ -2943,11 +3043,17 @@
             s.removeAttribute('sizes');
             s.removeAttribute('media');
           });
-          const img = container.tagName === 'IMG' ? container : container.querySelector('img');
-          if (img) {
-            if (img.src !== imgUrl) img.src = imgUrl;
-            img.srcset = imgUrl;
-            img.removeAttribute('sizes');
+          const imgs = container.querySelectorAll('img');
+          if (imgs.length > 0) {
+            imgs.forEach(img => {
+              if (img.src !== imgUrl) img.src = imgUrl;
+              img.srcset = imgUrl;
+              img.removeAttribute('sizes');
+            });
+          } else if (container.tagName === 'IMG') {
+            if (container.src !== imgUrl) container.src = imgUrl;
+            container.srcset = imgUrl;
+            container.removeAttribute('sizes');
           }
         };
 
@@ -2957,18 +3063,17 @@
           applyImageToSelector('#hero-media', ev.coverImageUrl);
           applyImageToSelector('#pond picture', ev.coverImageUrl);
 
-          const gateBgEl = document.querySelector('.gate__bg');
-          if (gateBgEl) {
-            const gateImg = gateBgEl.querySelector('img');
-            if (gateImg && gateImg.src !== ev.coverImageUrl) {
-              gateImg.src = ev.coverImageUrl;
-              gateImg.srcset = ev.coverImageUrl;
-            }
-            gateBgEl.querySelectorAll('source').forEach(s => {
-              s.srcset = ev.coverImageUrl;
-              s.removeAttribute('media');
-            });
-          }
+          // Update any blur and main images directly
+          document.querySelectorAll('.gate__bg img, #hero-media img').forEach(img => {
+            if (img.src !== ev.coverImageUrl) img.src = ev.coverImageUrl;
+            img.srcset = ev.coverImageUrl;
+            img.removeAttribute('sizes');
+          });
+          document.querySelectorAll('.gate__bg source, #hero-media source').forEach(s => {
+            s.srcset = ev.coverImageUrl;
+            s.removeAttribute('media');
+            s.removeAttribute('sizes');
+          });
         }
         if (ev.couplePhotoUrl) {
           applyImageToSelector('#couple-frame', ev.couplePhotoUrl);
@@ -3748,6 +3853,12 @@
           }
         };
 
+        if (window.__SSR_SLUG__) {
+          window.__eventSlug = window.__SSR_SLUG__;
+        }
+        if (window.__SSR_EVENT__) {
+          handleEventData(window.__SSR_EVENT__);
+        }
         if (window.__activeEventData) {
           handleEventData(window.__activeEventData);
         }
@@ -3779,7 +3890,7 @@
       // 2. Load and submit Wishes
       async function loadWishes() {
         try {
-          var s = window.__eventSlug || 'davita-and-meassa';
+          var s = window.__eventSlug || 'raksmey-and-pheakdey';
           const res = await fetch('/api/wishes?slug=' + encodeURIComponent(s));
           const data = await res.json();
           const list = document.getElementById('wishes-list');
@@ -3812,7 +3923,7 @@
           submitBtn.disabled = true;
 
           try {
-            var s = window.__eventSlug || 'davita-and-meassa';
+            var s = window.__eventSlug || 'raksmey-and-pheakdey';
             const res = await fetch('/api/wishes', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -3874,7 +3985,7 @@
 
           submitBtn.disabled = true;
           try {
-            var s = window.__eventSlug || 'davita-and-meassa';
+            var s = window.__eventSlug || 'raksmey-and-pheakdey';
             const res = await fetch('/api/rsvp', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },

@@ -974,6 +974,44 @@ export default function EventClient({ initialEvent, initialMedia, initialGuests 
     parseLetterConfig(initialEvent.quote)
   );
 
+  // Telegram Bot Notifications state
+  const [telegramTesting, setTelegramTesting] = useState(false);
+  const [telegramTestResult, setTelegramTestResult] = useState<{ type: "success" | "error"; message: string } | null>(null);
+
+  const handleTelegramTest = async () => {
+    setTelegramTestResult(null);
+    const token = formData.telegramBotToken.trim();
+    const chatId = formData.telegramChatId.trim();
+    if (!token || !chatId) {
+      setTelegramTestResult({
+        type: "error",
+        message: "សូមបញ្ចូល Telegram Bot Token និង Chat ID ជាមុនសិន!",
+      });
+      return;
+    }
+    try {
+      setTelegramTesting(true);
+      const res = await fetch("/api/telegram/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ botToken: token, chatId: chatId }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "បរាជ័យក្នុងការផ្ញើសារ");
+      setTelegramTestResult({
+        type: "success",
+        message: "✓ " + (data.message || "បានផ្ញើសារតេស្តទៅកាន់ Telegram ដោយជោគជ័យ!"),
+      });
+    } catch (err: any) {
+      setTelegramTestResult({
+        type: "error",
+        message: err.message || "មានបញ្ហាក្នុងការផ្ញើសារតេស្ត",
+      });
+    } finally {
+      setTelegramTesting(false);
+    }
+  };
+
   // Theme & Custom Color state
   const [themeConfig, setThemeConfig] = useState(() =>
     parseThemeConfig(initialEvent.theme || "royal_khmer_purple")
@@ -2234,21 +2272,34 @@ export default function EventClient({ initialEvent, initialMedia, initialGuests 
             {/* Preview & Manual URL */}
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-center pt-1">
               <div className="sm:col-span-1">
-                <div className="relative aspect-video w-full rounded-xl overflow-hidden border border-[#D4AF37]/30 bg-black/10 flex items-center justify-center">
+                <div className="relative aspect-video w-full rounded-xl overflow-hidden border border-[#D4AF37]/30 bg-black/60 flex items-center justify-center shadow-inner">
                   {formData.coverImageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={formData.coverImageUrl}
-                      alt="Cover Preview"
-                      className="w-full h-full object-cover"
-                      onError={(e) => {
-                        (e.target as HTMLImageElement).src = "/img/hero-2000.webp";
-                      }}
-                    />
+                    <>
+                      {/* Ambient blur fill behind */}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={formData.coverImageUrl}
+                        alt="Ambient blur"
+                        className="absolute inset-0 w-full h-full object-cover filter blur-md opacity-50 scale-110 pointer-events-none"
+                      />
+                      {/* Full containment image */}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={formData.coverImageUrl}
+                        alt="Cover Preview"
+                        className="relative z-10 w-full h-full object-contain filter drop-shadow-md"
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).src = "/img/hero-2000.webp";
+                        }}
+                      />
+                    </>
                   ) : (
                     <span className="text-[10px] text-gray-400">No Image</span>
                   )}
                 </div>
+                <p className="text-[9px] text-center text-emerald-700 font-semibold mt-1">
+                  ✓ បង្ហាញពេញរូប (Full / No Crop)
+                </p>
               </div>
 
               <div className="sm:col-span-3 space-y-1">
@@ -2260,7 +2311,7 @@ export default function EventClient({ initialEvent, initialMedia, initialGuests 
                   className="w-full px-3 py-2 bg-white border border-[#D4AF37]/30 rounded-xl text-xs text-[#2C2A29]"
                 />
                 <p className="text-[10px] text-[#3E444A]/60">
-                  Must be an image file (JPG, PNG, WEBP) or an uploaded photo from your device.
+                  Must be an image file (JPG, PNG, WEBP) or an uploaded photo from your device. ប្រព័ន្ធនឹងបង្ហាញរូបភាពពេញលេញ (Full Containment) មិនកាត់ក្បាល ឬជើងគូស្នេហ៍ឡើយ!
                 </p>
               </div>
             </div>
@@ -4527,6 +4578,88 @@ export default function EventClient({ initialEvent, initialMedia, initialGuests 
 
               <p className="text-[10px] text-[#3E444A]/70">
                 នៅពេលភ្ញៀវបើកមើលធៀបការ នឹងមានប៊ូតុង <b>«ឆាតតាម Telegram»</b> ពណ៌ខៀវបង្ហាញនៅជាប់លេខទូរស័ព្ទ។ ពេលភ្ញៀវចុច វានឹងបើកឆាត Telegram មកកាន់អ្នកភ្លាមៗ!
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Telegram Bot Instant Notifications Card */}
+        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-[#D4AF37]/25 shadow-card space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-sky-500 text-white flex items-center justify-center shadow-md shrink-0">
+                <Bell className="w-5 h-5" />
+              </div>
+              <div>
+                <h3 className="font-serif text-base sm:text-lg font-bold text-[#2C2A29]">
+                  ការជូនដំណឹងតាម Telegram (Telegram Bot Notifications)
+                </h3>
+                <p className="text-xs text-[#3E444A]/80">
+                  ទទួលបានសារស្វ័យប្រវត្តិតាមរយៈ Telegram Group រាល់ពេលមានភ្ញៀវ RSVP ចូលរួម, ជូនពរ, ឬកាត់ចំណងដៃ
+                </p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleTelegramTest}
+              disabled={telegramTesting}
+              className="px-4 py-2 border border-sky-500 text-sky-600 hover:bg-sky-50 rounded-2xl text-xs font-bold transition flex items-center justify-center gap-2 shadow-sm self-start sm:self-auto shrink-0 disabled:opacity-50"
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>{telegramTesting ? "កំពុងតេស្ត..." : "ផ្ញើសារតេស្ត (Test Telegram)"}</span>
+            </button>
+          </div>
+
+          {telegramTestResult && (
+            <div
+              className={`p-3 rounded-xl text-xs flex items-center gap-2 ${
+                telegramTestResult.type === "success"
+                  ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                  : "bg-red-50 text-red-800 border border-red-200"
+              }`}
+            >
+              {telegramTestResult.type === "success" ? (
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              ) : (
+                <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />
+              )}
+              <span>{telegramTestResult.message}</span>
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+            {/* Bot Token */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-[#2C2A29]">
+                Telegram Bot Token
+              </label>
+              <input
+                type="text"
+                value={formData.telegramBotToken}
+                onChange={(e) => setFormData({ ...formData, telegramBotToken: e.target.value })}
+                placeholder="ឧ. 7123456789:AAHk123abc..."
+                className="w-full px-3.5 py-2.5 bg-[#FAF8F5] border border-[#D4AF37]/40 rounded-2xl text-xs text-[#2C2A29] focus:outline-none focus:ring-2 focus:ring-sky-500 font-mono"
+              />
+              <p className="text-[11px] text-[#3E444A]/60">
+                បានមកពី <b>@BotFather</b> នៅពេលចុច <code>/newbot</code>
+              </p>
+            </div>
+
+            {/* Chat ID */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold text-[#2C2A29]">
+                Telegram Chat ID (ឬ Group ID)
+              </label>
+              <input
+                type="text"
+                value={formData.telegramChatId}
+                onChange={(e) => setFormData({ ...formData, telegramChatId: e.target.value })}
+                placeholder="ឧ. -1001234567890 ឬ @yourgroup"
+                className="w-full px-3.5 py-2.5 bg-[#FAF8F5] border border-[#D4AF37]/40 rounded-2xl text-xs text-[#2C2A29] focus:outline-none focus:ring-2 focus:ring-sky-500 font-mono"
+              />
+              <p className="text-[11px] text-[#3E444A]/60">
+                ID នៃ Telegram Group ឬ Channel ដែល Add Bot ចូល
               </p>
             </div>
           </div>
