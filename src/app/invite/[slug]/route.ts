@@ -104,7 +104,21 @@ export async function GET(
       : `សូមគោរពអញ្ជើញចូលរួមពិធីសិរីសួស្តីអាពាហ៍ពិពាហ៍រវាង ${couple}${dateFormatted ? ` នៅថ្ងៃទី ${dateFormatted}` : ""}${venue ? ` ទីតាំង៖ ${venue}` : ""}`;
 
     // Resolve absolute image URL for Telegram, Facebook, Messenger
-    const origin = req.nextUrl.origin || "https://e-invitation-bice.vercel.app";
+    const rawHost =
+      req.headers.get("x-forwarded-host") ||
+      req.headers.get("host") ||
+      process.env.NEXT_PUBLIC_APP_URL ||
+      process.env.VERCEL_PROJECT_PRODUCTION_URL ||
+      process.env.VERCEL_URL ||
+      "e-invitation-bice.vercel.app";
+
+    let cleanHost = rawHost.split(",")[0].trim().replace(/^https?:\/\//, "").replace(/\/+$/, "");
+    if (cleanHost.includes("localhost") && process.env.NODE_ENV === "production") {
+      cleanHost = "e-invitation-bice.vercel.app";
+    }
+    const proto = cleanHost.includes("localhost") ? (req.headers.get("x-forwarded-proto") || "http") : "https";
+    const origin = `${proto}://${cleanHost}`;
+
     const activeSlug = slug || event?.slug || "wedding";
     const eventVersion = event?.updatedAt ? new Date(event.updatedAt).getTime() : Date.now();
 
@@ -132,13 +146,23 @@ export async function GET(
       ogImage = ogImage.includes("?") ? `${ogImage}&v=${eventVersion}` : `${ogImage}?v=${eventVersion}`;
     }
 
+    // Always ensure HTTPS for social preview crawlers like Telegram
+    if (!ogImage.startsWith("http://localhost")) {
+      ogImage = ogImage.replace(/^http:\/\//i, "https://");
+    }
+
+    const canonicalUrl = `${origin}/invite/${encodeURIComponent(activeSlug)}${code ? `?code=${encodeURIComponent(code)}` : guestName ? `?to=${encodeURIComponent(guestName)}` : ""}`;
+
     // 5. Replace metadata tags in HTML head
     html = html.replace(/<title>.*?<\/title>/i, `<title>${title}</title>`);
     html = html.replace(/<meta name="description" content=".*?" \/>/i, `<meta name="description" content="${description}" />`);
     html = html.replace(/<meta property="og:title" content=".*?" \/>/i, `<meta property="og:title" content="${title}" />`);
     html = html.replace(/<meta property="og:description" content=".*?" \/>/i, `<meta property="og:description" content="${description}" />`);
-    html = html.replace(/<meta property="og:image" content=".*?" \/>/i, `<meta property="og:image" content="${ogImage}" />\n  <meta property="og:image:secure_url" content="${ogImage}" />`);
-    html = html.replace(/<meta property="og:url" content=".*?" \/>/i, `<meta property="og:url" content="${req.url}" />`);
+    html = html.replace(
+      /<meta property="og:image" content=".*?" \/>/i,
+      `<meta property="og:image" content="${ogImage}" />\n  <meta property="og:image:secure_url" content="${ogImage}" />\n  <meta property="og:image:type" content="image/jpeg" />`
+    );
+    html = html.replace(/<meta property="og:url" content=".*?" \/>/i, `<meta property="og:url" content="${canonicalUrl}" />`);
     html = html.replace(/<meta name="twitter:title" content=".*?" \/>/i, `<meta name="twitter:title" content="${title}" />`);
     html = html.replace(/<meta name="twitter:description" content=".*?" \/>/i, `<meta name="twitter:description" content="${description}" />`);
     html = html.replace(/<meta name="twitter:image" content=".*?" \/>/i, `<meta name="twitter:image" content="${ogImage}" />`);

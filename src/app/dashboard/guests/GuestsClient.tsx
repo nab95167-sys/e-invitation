@@ -147,15 +147,18 @@ export default function GuestsClient({
     return matchesSearch && matchesStatus && matchesCategory;
   });
 
-  const getEffectiveBaseUrl = () => {
-    if (typeof window !== "undefined" && window.location.origin) {
+  const getEffectiveBaseUrl = (forcePublic: boolean = false) => {
+    if (!forcePublic && typeof window !== "undefined" && window.location.origin && !window.location.origin.includes("localhost")) {
       return window.location.origin;
     }
-    return baseUrl || "";
+    if (!forcePublic && baseUrl && !baseUrl.includes("localhost")) {
+      return baseUrl;
+    }
+    return "https://e-invitation-bice.vercel.app";
   };
 
-  const getGuestInvitationUrl = (guest: Guest, cacheBust: boolean = false) => {
-    const origin = getEffectiveBaseUrl().trim().replace(/\/+$/, "");
+  const getGuestInvitationUrl = (guest: Guest, cacheBust: boolean = false, forcePublic: boolean = false) => {
+    const origin = getEffectiveBaseUrl(forcePublic).trim().replace(/\/+$/, "");
     const cleanSlug = (eventSlug || "").trim().replace(/\s+/g, "");
     const cleanCode = (guest.invitationCode || "").trim();
     const cleanName = (guest.name || "").trim();
@@ -255,7 +258,7 @@ ${dateStr ? `📅 កាលបរិច្ឆេទ៖ ${dateStr}\n` : ""}${venu
   };
 
   const handleShareTelegram = (guest: Guest) => {
-    const link = getGuestInvitationUrl(guest, true);
+    const link = getGuestInvitationUrl(guest, true, true);
     const text = getGuestTelegramMessage(guest);
     const tgUrl = `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`;
     window.open(tgUrl, "_blank");

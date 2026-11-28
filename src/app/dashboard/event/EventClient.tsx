@@ -1118,8 +1118,11 @@ export default function EventClient({ initialEvent, initialMedia, initialGuests 
   const [qrCodeDataUrl, setQrCodeDataUrl] = useState<string | null>(null);
   const [isQrModalOpen, setIsQrModalOpen] = useState(false);
 
-  const getPersonalizedUrl = (cacheBust: boolean = false) => {
-    const origin = (typeof window !== "undefined" ? window.location.origin : "").trim().replace(/\/+$/, "");
+  const getPersonalizedUrl = (cacheBust: boolean = false, forcePublic: boolean = false) => {
+    let origin = (typeof window !== "undefined" ? window.location.origin : "").trim().replace(/\/+$/, "");
+    if (forcePublic || !origin || origin.includes("localhost")) {
+      origin = "https://e-invitation-bice.vercel.app";
+    }
     const activeSlug = (formData.slug || initialEvent.slug || "hoeurn-phanith-and-seourr-sreynith").trim().replace(/\s+/g, "");
     const cleanCode = selectedGuestCode.trim();
     const cleanName = guestNameInput.trim();
@@ -1132,7 +1135,7 @@ export default function EventClient({ initialEvent, initialMedia, initialGuests 
       params.push(`to=${encodeURIComponent(cleanName)}`);
     }
     if (cacheBust) {
-      params.push(`v=${Date.now()}`);
+      params.push(`v=${Date.now().toString().slice(-6)}`);
     }
     if (params.length > 0) {
       url += `?${params.join("&")}`;
@@ -2000,7 +2003,7 @@ export default function EventClient({ initialEvent, initialMedia, initialGuests 
 
             {/* 1-Click Telegram Share */}
             <a
-              href={`https://t.me/share/url?url=${encodeURIComponent(getPersonalizedUrl(true))}&text=${encodeURIComponent(getKhmerTelegramMessage())}`}
+              href={`https://t.me/share/url?url=${encodeURIComponent(getPersonalizedUrl(true, true))}&text=${encodeURIComponent(getKhmerTelegramMessage())}`}
               target="_blank"
               rel="noopener noreferrer"
               className="px-3 py-1.5 rounded-xl bg-[#229ED9] text-white text-xs font-semibold hover:brightness-105 flex items-center gap-1.5 shadow-2xs transition active:scale-95"
@@ -3624,7 +3627,7 @@ export default function EventClient({ initialEvent, initialMedia, initialGuests 
 
                 <div className="pt-2 border-t border-gray-200/60 flex flex-wrap items-center gap-2">
                   <a
-                    href={`https://t.me/share/url?url=${encodeURIComponent(getPersonalizedUrl(true))}&text=${encodeURIComponent(getKhmerTelegramMessage())}`}
+                    href={`https://t.me/share/url?url=${encodeURIComponent(getPersonalizedUrl(true, true))}&text=${encodeURIComponent(getKhmerTelegramMessage())}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="px-3 py-1.5 rounded-xl bg-[#229ED9] text-white text-xs font-semibold hover:brightness-105 flex items-center gap-1.5"

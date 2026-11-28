@@ -109,16 +109,44 @@ export async function GET(
         return NextResponse.redirect(rawImage, 302);
       }
 
-      // Case C: Local file or uploaded asset (redirect directly to CDN asset for high speed & reliability)
-      const origin = req.nextUrl.origin || "https://e-invitation-bice.vercel.app";
+      // Case C: Local file or uploaded asset (serve directly as 200 image response for Telegram and crawlers)
       if (rawImage.startsWith("/")) {
-        return NextResponse.redirect(`${origin}${rawImage}`, 302);
+        try {
+          const filePath = path.join(process.cwd(), "public", rawImage.replace(/^\/+/, ""));
+          const buffer = await fs.readFile(filePath);
+          const ext = path.extname(rawImage).toLowerCase();
+          const contentType = ext === ".png" ? "image/png" : ext === ".webp" ? "image/webp" : "image/jpeg";
+          return new Response(buffer, {
+            status: 200,
+            headers: {
+              "Content-Type": contentType,
+              "Content-Length": buffer.length.toString(),
+              "Cache-Control": "public, max-age=86400, stale-while-revalidate=43200",
+            },
+          });
+        } catch {
+          const origin = req.nextUrl.origin || "https://e-invitation-bice.vercel.app";
+          return NextResponse.redirect(`${origin}${rawImage}`, 302);
+        }
       }
     }
 
-    // Fallback: User's default wedding portrait
-    const origin = req.nextUrl.origin || "https://e-invitation-bice.vercel.app";
-    return NextResponse.redirect(`${origin}/og.jpg`, 302);
+    // Fallback: User's default wedding portrait served directly
+    try {
+      const ogPath = path.join(process.cwd(), "public", "og.jpg");
+      const buffer = await fs.readFile(ogPath);
+      return new Response(buffer, {
+        status: 200,
+        headers: {
+          "Content-Type": "image/jpeg",
+          "Content-Length": buffer.length.toString(),
+          "Cache-Control": "public, max-age=86400, stale-while-revalidate=43200",
+        },
+      });
+    } catch {
+      const origin = req.nextUrl.origin || "https://e-invitation-bice.vercel.app";
+      return NextResponse.redirect(`${origin}/og.jpg`, 302);
+    }
   } catch (error) {
     console.error("OG Image route error:", error);
     return new Response("Internal Server Error", { status: 500 });
