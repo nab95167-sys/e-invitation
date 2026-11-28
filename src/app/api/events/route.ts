@@ -44,6 +44,13 @@ export async function GET(req: NextRequest) {
       if (!event) {
         return NextResponse.json({ error: "Event not found" }, { status: 404, headers: NO_CACHE_HEADERS });
       }
+
+      if (!event.media || event.media.length === 0) {
+        event.media = await prisma.mediaItem.findMany({
+          orderBy: { sortOrder: "asc" },
+        });
+      }
+
       return NextResponse.json({ success: true, event }, { headers: NO_CACHE_HEADERS });
     }
 

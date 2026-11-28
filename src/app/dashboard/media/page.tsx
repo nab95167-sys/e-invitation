@@ -7,6 +7,7 @@ export default async function MediaPage() {
 
   const event = await prisma.event.findFirst({
     where: session?.role === "SUPERADMIN" ? {} : { userId: session?.userId },
+    orderBy: { updatedAt: "desc" },
     include: {
       media: {
         orderBy: { createdAt: "desc" },

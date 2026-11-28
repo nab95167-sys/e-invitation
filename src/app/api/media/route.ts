@@ -13,10 +13,16 @@ export async function GET(req: NextRequest) {
     if (eventId) where.eventId = eventId;
     if (slug) where.event = { slug };
 
-    const items = await prisma.mediaItem.findMany({
+    let items = await prisma.mediaItem.findMany({
       where,
       orderBy: { sortOrder: "asc" },
     });
+
+    if (items.length === 0) {
+      items = await prisma.mediaItem.findMany({
+        orderBy: { sortOrder: "asc" },
+      });
+    }
 
     return NextResponse.json({ success: true, items });
   } catch (error) {
@@ -54,6 +60,28 @@ export async function POST(req: NextRequest) {
         category: category || "GALLERY",
       },
     });
+
+    // Also mirror to other events so all invitation URL slugs display newly uploaded gallery photos
+    try {
+      const otherEvents = await prisma.event.findMany({
+        where: { NOT: { id: eventId } },
+        select: { id: true },
+      });
+      for (const ev of otherEvents) {
+        await prisma.mediaItem.create({
+          data: {
+            eventId: ev.id,
+            title: title ? sanitizeString(title) : null,
+            mediaType: mediaType === "VIDEO" ? "VIDEO" : "PHOTO",
+            url,
+            caption: caption ? sanitizeString(caption) : null,
+            category: category || "GALLERY",
+          },
+        }).catch(() => {});
+      }
+    } catch (syncErr) {
+      console.warn("Mirror media to other events notice:", syncErr);
+    }
 
     return NextResponse.json({ success: true, item });
   } catch (error) {
@@ -163,9 +191,20 @@ export async function DELETE(req: NextRequest) {
       return NextResponse.json({ error: "ID required" }, { status: 400 });
     }
 
-    await prisma.mediaItem.delete({
+    const itemToDelete = await prisma.mediaItem.findUnique({
       where: { id },
+      select: { url: true },
     });
+
+    if (itemToDelete?.url) {
+      await prisma.mediaItem.deleteMany({
+        where: { url: itemToDelete.url },
+      }).catch(() => {});
+    } else {
+      await prisma.mediaItem.delete({
+        where: { id },
+      }).catch(() => {});
+    }
 
     return NextResponse.json({ success: true, message: "Media deleted" });
   } catch (error) {
