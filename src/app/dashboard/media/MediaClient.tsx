@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { compressImageFile } from "@/lib/image-compress";
 import {
   UploadCloud,
   Image as ImageIcon,
@@ -38,129 +39,6 @@ async function safeJsonResponse(res: Response, fallbackError = "Request failed")
     throw new Error(data?.error || fallbackError);
   }
   return data;
-}
-
-// Client-side ultra-reliable auto-compressor:
-// Automatically resizes, optimizes, and compresses ANY photo (JPEG, PNG, WEBP, HEIC, Camera raw)
-// down to < 450 KB before uploading, ensuring zero "MB ធំពេក" or 413 errors ever happen!
-async function compressImageFile(file: File): Promise<File> {
-  const isImage =
-    file.type.toLowerCase().startsWith("image/") ||
-    /\.(jpe?g|png|webp|heic|heif|avif|bmp|tiff)$/i.test(file.name);
-
-  // If not an image or is SVG/GIF animation, return as-is
-  if (!isImage || file.type.includes("svg") || file.type.includes("gif")) {
-    return file;
-  }
-
-  // If already under 250KB, it is already super lightweight
-  if (file.size <= 250 * 1024) {
-    return file;
-  }
-
-  return new Promise((resolve) => {
-    const processImage = (imgSource: CanvasImageSource, naturalWidth: number, naturalHeight: number) => {
-      try {
-        let width = naturalWidth;
-        let height = naturalHeight;
-        const maxDim = file.size > 8 * 1024 * 1024 ? 1440 : 1600;
-
-        if (width > maxDim || height > maxDim) {
-          if (width > height) {
-            height = Math.round((height * maxDim) / width);
-            width = maxDim;
-          } else {
-            width = Math.round((width * maxDim) / height);
-            height = maxDim;
-          }
-        }
-
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d", { willReadFrequently: false });
-        if (!ctx) {
-          resolve(file);
-          return;
-        }
-
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = "high";
-        ctx.drawImage(imgSource, 0, 0, width, height);
-
-        // Convert to high-quality JPEG blob, ensuring final size is strictly under 450 KB
-        const attemptCompression = (quality: number) => {
-          canvas.toBlob(
-            (blob) => {
-              if (!blob) {
-                resolve(file);
-                return;
-              }
-              if (blob.size > 450 * 1024 && quality > 0.55) {
-                attemptCompression(quality - 0.12);
-                return;
-              }
-
-              const safeName = file.name.replace(/\.[^/.]+$/, ".jpg");
-              const compressedFile = new File([blob], safeName, {
-                type: "image/jpeg",
-                lastModified: Date.now(),
-              });
-              resolve(compressedFile);
-            },
-            "image/jpeg",
-            quality
-          );
-        };
-
-        attemptCompression(0.82);
-      } catch (err) {
-        console.warn("Canvas compression notice:", err);
-        resolve(file);
-      }
-    };
-
-    if (typeof window !== "undefined" && "createImageBitmap" in window) {
-      createImageBitmap(file)
-        .then((bitmap) => {
-          processImage(bitmap, bitmap.width, bitmap.height);
-          bitmap.close?.();
-        })
-        .catch(() => {
-          fallbackWithImgElement();
-        });
-    } else {
-      fallbackWithImgElement();
-    }
-
-    function fallbackWithImgElement() {
-      let objectUrl = "";
-      try {
-        objectUrl = URL.createObjectURL(file);
-      } catch {
-        resolve(file);
-        return;
-      }
-      const img = new Image();
-      img.onload = () => {
-        URL.revokeObjectURL(objectUrl);
-        processImage(img, img.naturalWidth || img.width, img.naturalHeight || img.height);
-      };
-      img.onerror = () => {
-        URL.revokeObjectURL(objectUrl);
-        const reader = new FileReader();
-        reader.onload = (e) => {
-          const img2 = new Image();
-          img2.onload = () => processImage(img2, img2.naturalWidth || img2.width, img2.naturalHeight || img2.height);
-          img2.onerror = () => resolve(file);
-          img2.src = e.target?.result as string;
-        };
-        reader.onerror = () => resolve(file);
-        reader.readAsDataURL(file);
-      };
-      img.src = objectUrl;
-    }
-  });
 }
 
 interface MediaItem {
@@ -236,7 +114,7 @@ export default function MediaClient({ initialMedia, eventId, eventSlug }: MediaC
       for (let i = 0; i < files.length; i++) {
         const file = files[i];
         const isPhoto = file.type.startsWith("image/");
-        const optimizedFile = isPhoto ? await compressImageFile(file) : file;
+        const optimizedFile = isPhoto ? await compressImageFile(file, 140 * 1024, 1200) : file;
 
         const formData = new FormData();
         formData.append("file", optimizedFile);

@@ -87,18 +87,29 @@ export async function GET(
       event?.bridePhotoUrl;
 
     if (rawImage) {
-      // Case A: Base64 Data URL (e.g. data:image/jpeg;base64,...)
+      // Case A: Base64 Data URL -> optimize to <=1200px JPEG for Telegram/Facebook crawlers
       if (rawImage.startsWith("data:")) {
         const match = rawImage.match(/^data:([^;]+);base64,(.+)$/);
         if (match) {
           const contentType = match[1] || "image/jpeg";
           const base64Data = match[2];
-          const buffer = Buffer.from(base64Data, "base64");
-          return new Response(buffer, {
+          let buffer: Buffer = Buffer.from(base64Data, "base64");
+          let outType = contentType;
+          try {
+            const sharp = (await import("sharp")).default;
+            buffer = await sharp(buffer)
+              .rotate()
+              .resize({ width: 1200, withoutEnlargement: true, fit: "inside" })
+              .jpeg({ quality: 82, mozjpeg: true })
+              .toBuffer();
+            outType = "image/jpeg";
+          } catch {}
+          return new Response(new Uint8Array(buffer), {
             status: 200,
             headers: {
-              "Content-Type": contentType,
-              "Cache-Control": "public, max-age=86400, stale-while-revalidate=43200",
+              "Content-Type": outType,
+              "Content-Length": buffer.length.toString(),
+              "Cache-Control": "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400",
             },
           });
         }

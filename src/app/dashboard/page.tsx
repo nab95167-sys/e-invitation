@@ -17,13 +17,34 @@ import {
 export default async function DashboardOverviewPage() {
   const session = await getSession();
 
-  // Find event
+  // Find lean event metrics without loading large binary columns
   const event = await prisma.event.findFirst({
     where: session?.role === "SUPERADMIN" ? {} : { userId: session?.userId },
-    include: {
-      guests: true,
-      wishes: true,
-      media: true,
+    orderBy: { updatedAt: "desc" },
+    select: {
+      id: true,
+      slug: true,
+      title: true,
+      eventDate: true,
+      venueName: true,
+      guests: {
+        select: {
+          id: true,
+          name: true,
+          category: true,
+          rsvpStatus: true,
+          attendeesCount: true,
+          maxGuests: true,
+          invitationCode: true,
+        },
+        orderBy: { createdAt: "desc" },
+      },
+      _count: {
+        select: { wishes: true },
+      },
+      media: {
+        select: { mediaType: true },
+      },
     },
   }).catch(() => null);
 
@@ -180,7 +201,7 @@ export default async function DashboardOverviewPage() {
           </div>
           <div className="flex items-baseline gap-2">
             <span className="font-serif text-3xl sm:text-4xl font-bold text-[#2C2A29]">
-              {event.wishes.length}
+              {event._count.wishes}
             </span>
             <span className="text-xs text-stone-500 font-medium">Wishes</span>
           </div>
@@ -308,7 +329,7 @@ export default async function DashboardOverviewPage() {
                 <div className="w-8 h-8 rounded-xl bg-[#D4AF37]/15 flex items-center justify-center text-[#AA7C11] group-hover:scale-105 transition-transform">
                   <Heart className="w-4 h-4" />
                 </div>
-                <span>Moderate Wishes ({event.wishes.length})</span>
+                <span>Moderate Wishes ({event._count.wishes})</span>
               </div>
               <ArrowUpRight className="w-4 h-4 text-stone-400 group-hover:text-[#AA7C11]" />
             </Link>

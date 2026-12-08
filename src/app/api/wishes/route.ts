@@ -28,9 +28,20 @@ export async function GET(req: NextRequest) {
       where: whereClause,
       orderBy: { createdAt: "desc" },
       take: 50,
+      select: {
+        id: true,
+        senderName: true,
+        message: true,
+        relationship: true,
+        createdAt: true,
+      },
     });
 
-    return NextResponse.json({ success: true, wishes });
+    const headers = slug
+      ? { "Cache-Control": "public, s-maxage=15, stale-while-revalidate=60" }
+      : { "Cache-Control": "private, no-store" };
+
+    return NextResponse.json({ success: true, wishes }, { headers });
   } catch (error) {
     return NextResponse.json({ error: "Failed to fetch wishes" }, { status: 500 });
   }

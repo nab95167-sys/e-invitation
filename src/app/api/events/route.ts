@@ -1,16 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { sanitizeString } from "@/lib/security";
+import { fetchLeanDashboardEvent, getCachedPublicEvent } from "@/lib/public-event";
 
 export const dynamic = "force-dynamic";
-export const revalidate = 0;
 
 const NO_CACHE_HEADERS = {
-  "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0",
-  Pragma: "no-cache",
-  Expires: "0",
+  "Cache-Control": "private, no-store, no-cache, must-revalidate, max-age=0",
 };
+
+const PUBLIC_CACHE_HEADERS = {
+  "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300",
+};
+
+function isProxyAssetUrl(val: unknown): boolean {
+  return typeof val === "string" && val.startsWith("/api/asset/");
+}
 
 export async function GET(req: NextRequest) {
   try {
@@ -18,53 +25,17 @@ export async function GET(req: NextRequest) {
     const slug = searchParams.get("slug");
 
     if (slug) {
-      let event = await prisma.event.findUnique({
-        where: { slug },
-        include: {
-          media: { orderBy: { sortOrder: "asc" } },
-          _count: {
-            select: { guests: true, wishes: true },
-          },
-        },
-      });
-
-      // Fallback: If not found by custom slug, gracefully return the active published wedding event
-      if (!event) {
-        event = await prisma.event.findFirst({
-          orderBy: { updatedAt: "desc" },
-          include: {
-            media: { orderBy: { sortOrder: "asc" } },
-            _count: {
-              select: { guests: true, wishes: true },
-            },
-          },
-        });
-      }
-
+      const event = await getCachedPublicEvent(slug);
       if (!event) {
         return NextResponse.json({ error: "Event not found" }, { status: 404, headers: NO_CACHE_HEADERS });
       }
-
-      if (!event.media || event.media.length === 0) {
-        event.media = await prisma.mediaItem.findMany({
-          orderBy: { sortOrder: "asc" },
-        });
-      }
-
-      return NextResponse.json({ success: true, event }, { headers: NO_CACHE_HEADERS });
+      return NextResponse.json({ success: true, event }, { headers: PUBLIC_CACHE_HEADERS });
     }
 
     const session = await getSession();
-    const event = await prisma.event.findFirst({
-      where: session && session.role !== "SUPERADMIN" ? { userId: session.userId } : {},
-      orderBy: { updatedAt: "desc" },
-      include: {
-        media: true,
-        _count: {
-          select: { guests: true, wishes: true },
-        },
-      },
-    });
+    const event = session
+      ? await fetchLeanDashboardEvent(session.userId, session.role === "SUPERADMIN")
+      : await getCachedPublicEvent("");
 
     if (!event) {
       return NextResponse.json({ error: "Event not found" }, { status: 404, headers: NO_CACHE_HEADERS });
@@ -155,6 +126,59 @@ export async function PUT(req: NextRequest) {
       }
     }
 
+    // Preserve existing DB data URLs if dashboard sent back /api/asset/... proxy URLs
+    const safeCover = isProxyAssetUrl(coverImageUrl) ? undefined : coverImageUrl;
+    const safeGroomPhoto = isProxyAssetUrl(groomPhotoUrl) ? undefined : groomPhotoUrl;
+    const safeBridePhoto = isProxyAssetUrl(bridePhotoUrl) ? undefined : bridePhotoUrl;
+    const safeCouplePhoto = isProxyAssetUrl(couplePhotoUrl) ? undefined : couplePhotoUrl;
+    const safeVenuePhoto = isProxyAssetUrl(venuePhotoUrl) ? undefined : venuePhotoUrl;
+    const safeMapQr = isProxyAssetUrl(mapQrUrl) ? undefined : mapQrUrl;
+    const safeMusicUrl = isProxyAssetUrl(musicUrl) ? undefined : musicUrl;
+
+    let finalBankAccountInfo = bankAccountInfo;
+    let finalTheme = theme;
+
+    const bankNeedsRestore =
+      typeof bankAccountInfo === "string" &&
+      bankAccountInfo.includes("/api/asset/event/") &&
+      bankAccountInfo.includes("/bankqr");
+    const themeNeedsRestore =
+      typeof theme === "string" &&
+      theme.includes("/api/asset/event/") &&
+      theme.includes("/social");
+
+    if (bankNeedsRestore || themeNeedsRestore) {
+      const currentRow = await prisma.event.findUnique({
+        where: { id },
+        select: {
+          bankAccountInfo: bankNeedsRestore,
+          theme: themeNeedsRestore,
+        },
+      });
+
+      if (bankNeedsRestore && currentRow?.bankAccountInfo) {
+        try {
+          const nextBank = JSON.parse(bankAccountInfo);
+          const prevBank = JSON.parse(currentRow.bankAccountInfo);
+          if (isProxyAssetUrl(nextBank?.qrImageUrl) && prevBank?.qrImageUrl) {
+            nextBank.qrImageUrl = prevBank.qrImageUrl;
+            finalBankAccountInfo = JSON.stringify(nextBank);
+          }
+        } catch {}
+      }
+
+      if (themeNeedsRestore && currentRow?.theme) {
+        try {
+          const nextTheme = JSON.parse(theme);
+          const prevTheme = JSON.parse(currentRow.theme);
+          if (isProxyAssetUrl(nextTheme?.socialSharePhoto) && prevTheme?.socialSharePhoto) {
+            nextTheme.socialSharePhoto = prevTheme.socialSharePhoto;
+            finalTheme = JSON.stringify(nextTheme);
+          }
+        } catch {}
+      }
+    }
+
     const updated = await prisma.event.update({
       where: { id },
       data: {
@@ -174,44 +198,44 @@ export async function PUT(req: NextRequest) {
         ...(venueName && { venueName: sanitizeString(venueName) }),
         ...(venueAddress && { venueAddress: sanitizeString(venueAddress) }),
         ...(googleMapsUrl !== undefined && { googleMapsUrl }),
-        ...(coverImageUrl !== undefined && { coverImageUrl }),
-        ...(groomPhotoUrl !== undefined && { groomPhotoUrl }),
-        ...(bridePhotoUrl !== undefined && { bridePhotoUrl }),
-        ...(theme && { theme }),
-        ...(musicUrl !== undefined && { musicUrl }),
+        ...(safeCover !== undefined && { coverImageUrl: safeCover }),
+        ...(safeGroomPhoto !== undefined && { groomPhotoUrl: safeGroomPhoto }),
+        ...(safeBridePhoto !== undefined && { bridePhotoUrl: safeBridePhoto }),
+        ...(finalTheme && { theme: finalTheme }),
+        ...(safeMusicUrl !== undefined && { musicUrl: safeMusicUrl }),
         ...(videoUrl !== undefined && { videoUrl }),
         ...(dressCode !== undefined && { dressCode: sanitizeString(dressCode) }),
-        ...(bankAccountInfo !== undefined && { bankAccountInfo: sanitizeString(bankAccountInfo) }),
+        ...(finalBankAccountInfo !== undefined && { bankAccountInfo: sanitizeString(finalBankAccountInfo) }),
         ...(lunarDate !== undefined && { lunarDate: sanitizeString(lunarDate) }),
         ...(contacts !== undefined && { contacts: sanitizeString(contacts) }),
         ...(programme !== undefined && { programme: sanitizeString(programme) }),
-        ...(couplePhotoUrl !== undefined && { couplePhotoUrl }),
-        ...(venuePhotoUrl !== undefined && { venuePhotoUrl }),
-        ...(mapQrUrl !== undefined && { mapQrUrl }),
+        ...(safeCouplePhoto !== undefined && { couplePhotoUrl: safeCouplePhoto }),
+        ...(safeVenuePhoto !== undefined && { venuePhotoUrl: safeVenuePhoto }),
+        ...(safeMapQr !== undefined && { mapQrUrl: safeMapQr }),
         ...(telegramBotToken !== undefined && { telegramBotToken: telegramBotToken ? sanitizeString(telegramBotToken) : null }),
         ...(telegramChatId !== undefined && { telegramChatId: telegramChatId ? sanitizeString(telegramChatId) : null }),
       },
     });
 
     // Sync theme to all events so any slug opened by the user or guests displays the exact same customized theme
-    if (theme) {
+    if (finalTheme) {
       await prisma.event.updateMany({
         where: { NOT: { id } },
-        data: { theme },
+        data: { theme: finalTheme },
       }).catch((e) => console.warn("Sync theme to other events notice:", e?.message));
     }
 
     // Sync wedding photos to all events so any slug opened by the user or guests displays the exact same photos
-    if (coverImageUrl || couplePhotoUrl || groomPhotoUrl || bridePhotoUrl || venuePhotoUrl || mapQrUrl) {
+    if (safeCover || safeCouplePhoto || safeGroomPhoto || safeBridePhoto || safeVenuePhoto || safeMapQr) {
       await prisma.event.updateMany({
         where: { NOT: { id } },
         data: {
-          ...(coverImageUrl !== undefined && { coverImageUrl }),
-          ...(couplePhotoUrl !== undefined && { couplePhotoUrl }),
-          ...(groomPhotoUrl !== undefined && { groomPhotoUrl }),
-          ...(bridePhotoUrl !== undefined && { bridePhotoUrl }),
-          ...(venuePhotoUrl !== undefined && { venuePhotoUrl }),
-          ...(mapQrUrl !== undefined && { mapQrUrl }),
+          ...(safeCover !== undefined && { coverImageUrl: safeCover }),
+          ...(safeCouplePhoto !== undefined && { couplePhotoUrl: safeCouplePhoto }),
+          ...(safeGroomPhoto !== undefined && { groomPhotoUrl: safeGroomPhoto }),
+          ...(safeBridePhoto !== undefined && { bridePhotoUrl: safeBridePhoto }),
+          ...(safeVenuePhoto !== undefined && { venuePhotoUrl: safeVenuePhoto }),
+          ...(safeMapQr !== undefined && { mapQrUrl: safeMapQr }),
         },
       }).catch((e) => console.warn("Sync photos to other events notice:", e?.message));
     }
@@ -227,7 +251,10 @@ export async function PUT(req: NextRequest) {
       }).catch((e) => console.warn("Sync telegram to other events notice:", e?.message));
     }
 
-    return NextResponse.json({ success: true, event: updated });
+    revalidateTag("events");
+
+    const leanUpdated = await fetchLeanDashboardEvent(session.userId, session.role === "SUPERADMIN");
+    return NextResponse.json({ success: true, event: leanUpdated || updated });
   } catch (error) {
     console.error("Update event error:", error);
     return NextResponse.json({ error: "Failed to update event" }, { status: 500 });

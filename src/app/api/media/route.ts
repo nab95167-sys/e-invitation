@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
+import { revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { getSession } from "@/lib/auth";
 import { sanitizeString } from "@/lib/security";
+import { ASSET_DATA_MARKER, PublicMediaItem, rewriteMediaUrl } from "@/lib/public-event";
 
 export async function GET(req: NextRequest) {
   try {
@@ -9,22 +11,46 @@ export async function GET(req: NextRequest) {
     const eventId = searchParams.get("eventId");
     const slug = searchParams.get("slug");
 
-    const where: any = {};
-    if (eventId) where.eventId = eventId;
-    if (slug) where.event = { slug };
-
-    let items = await prisma.mediaItem.findMany({
-      where,
-      orderBy: { sortOrder: "asc" },
-    });
-
-    if (items.length === 0) {
-      items = await prisma.mediaItem.findMany({
-        orderBy: { sortOrder: "asc" },
-      });
+    let rows: PublicMediaItem[] = [];
+    if (eventId) {
+      rows = await prisma.$queryRaw<PublicMediaItem[]>`
+        SELECT id, "eventId", title, "mediaType", caption, category, "sortOrder", "createdAt",
+               CASE WHEN url LIKE 'data:%' THEN ${ASSET_DATA_MARKER} ELSE url END AS url
+        FROM "MediaItem"
+        WHERE "eventId" = ${eventId}
+        ORDER BY "sortOrder" ASC, "createdAt" DESC
+      `;
+    } else if (slug) {
+      rows = await prisma.$queryRaw<PublicMediaItem[]>`
+        SELECT m.id, m."eventId", m.title, m."mediaType", m.caption, m.category, m."sortOrder", m."createdAt",
+               CASE WHEN m.url LIKE 'data:%' THEN ${ASSET_DATA_MARKER} ELSE m.url END AS url
+        FROM "MediaItem" m
+        INNER JOIN "Event" e ON e.id = m."eventId"
+        WHERE LOWER(e.slug) = LOWER(${slug})
+        ORDER BY m."sortOrder" ASC, m."createdAt" DESC
+      `;
     }
 
-    return NextResponse.json({ success: true, items });
+    if (rows.length === 0) {
+      rows = await prisma.$queryRaw<PublicMediaItem[]>`
+        SELECT id, "eventId", title, "mediaType", caption, category, "sortOrder", "createdAt",
+               CASE WHEN url LIKE 'data:%' THEN ${ASSET_DATA_MARKER} ELSE url END AS url
+        FROM "MediaItem"
+        ORDER BY "sortOrder" ASC, "createdAt" DESC
+        LIMIT 50
+      `;
+    }
+
+    const items = rows.map((m) => {
+      const mVer = m.createdAt ? new Date(m.createdAt).getTime() : 1;
+      return { ...m, url: rewriteMediaUrl(m.url, m.id, mVer) };
+    });
+
+    const headers = slug
+      ? { "Cache-Control": "public, s-maxage=60, stale-while-revalidate=300" }
+      : { "Cache-Control": "private, no-store" };
+
+    return NextResponse.json({ success: true, items }, { headers });
   } catch (error) {
     return NextResponse.json({ error: "Failed to load media" }, { status: 500 });
   }
@@ -83,7 +109,15 @@ export async function POST(req: NextRequest) {
       console.warn("Mirror media to other events notice:", syncErr);
     }
 
-    return NextResponse.json({ success: true, item });
+    revalidateTag("events");
+
+    const safeVer = item.createdAt ? new Date(item.createdAt).getTime() : Date.now();
+    const safeItem = {
+      ...item,
+      url: item.url.startsWith("data:") ? `/api/asset/media/${encodeURIComponent(item.id)}?v=${safeVer}` : item.url,
+    };
+
+    return NextResponse.json({ success: true, item: safeItem });
   } catch (error) {
     return NextResponse.json({ error: "Failed to add media item" }, { status: 500 });
   }
@@ -119,6 +153,7 @@ export async function PUT(req: NextRequest) {
       },
     });
 
+    revalidateTag("events");
     return NextResponse.json({ success: true, item });
   } catch (error) {
     return NextResponse.json({ error: "Failed to update media item" }, { status: 500 });
@@ -179,6 +214,7 @@ export async function DELETE(req: NextRequest) {
         where: { eventId },
       });
 
+      revalidateTag("events");
       return NextResponse.json({
         success: true,
         count: result.count,
@@ -206,6 +242,7 @@ export async function DELETE(req: NextRequest) {
       }).catch(() => {});
     }
 
+    revalidateTag("events");
     return NextResponse.json({ success: true, message: "Media deleted" });
   } catch (error) {
     return NextResponse.json({ error: "Failed to delete media" }, { status: 500 });

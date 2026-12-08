@@ -23,7 +23,8 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Moulpali&family=Moul&family=Kantumruy+Pro:wght@300;400;500;600;700&family=Noto+Serif+Khmer:wght@400;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Moulpali&family=Moul&family=Kantumruy+Pro:wght@400;500;600;700&family=Noto+Serif+Khmer:wght@400;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Moulpali&family=Moul&family=Kantumruy+Pro:wght@400;500;600;700&family=Noto+Serif+Khmer:wght@400;600;700&display=swap" rel="stylesheet"></noscript>
   <link rel="preload" as="image" imagesrcset="/img/hero-m-640.webp 640w, /img/hero-m-1280.webp 1280w, /img/hero-m-2000.webp 2000w" imagesizes="100vw" media="(max-aspect-ratio: 1/1)" />
   <script>
     (function() {
@@ -44,33 +45,39 @@
           if (ssrEv.musicUrl !== undefined) { window.__customWeddingMusicUrl = ssrEv.musicUrl; }
         }
 
-        if (code) {
-          window.__guestLookupPromise = fetch('/api/guests/lookup?code=' + encodeURIComponent(code) + '&_t=' + Date.now(), { cache: 'no-store' })
+        if (window.__SSR_GUEST__) {
+          window.__guestLookupPromise = Promise.resolve({ guest: window.__SSR_GUEST__ });
+        } else if (code) {
+          window.__guestLookupPromise = fetch('/api/guests/lookup?code=' + encodeURIComponent(code), { cache: 'no-store' })
             .then(function(r) { return r.ok ? r.json() : null; })
             .catch(function() { return null; });
         }
         var pathParts = window.location.pathname.split('/').filter(Boolean);
         var currentSlug = window.__SSR_SLUG__ || ((pathParts[0] === 'invite' && pathParts[1]) ? pathParts[1] : '');
         window.__eventSlug = currentSlug || window.__eventSlug || '';
-        var apiUrl = currentSlug ? ('/api/events?slug=' + encodeURIComponent(currentSlug) + '&_t=' + Date.now()) : ('/api/events?_t=' + Date.now());
 
-        window.__eventPromise = fetch(apiUrl, { cache: 'no-store' })
-          .then(function(r) { return r.ok ? r.json() : null; })
-          .then(function(res) {
-            var ev = (res && res.event) ? res.event : res;
-            if (ev) {
-              window.__activeEventData = ev;
-              if (ev.slug) { window.__eventSlug = ev.slug; }
-              if (ev.musicUrl !== undefined) {
-                window.__customWeddingMusicUrl = ev.musicUrl;
+        if (window.__SSR_EVENT__) {
+          window.__eventPromise = Promise.resolve(window.__SSR_EVENT__);
+        } else {
+          var apiUrl = currentSlug ? ('/api/events?slug=' + encodeURIComponent(currentSlug)) : '/api/events';
+          window.__eventPromise = fetch(apiUrl)
+            .then(function(r) { return r.ok ? r.json() : null; })
+            .then(function(res) {
+              var ev = (res && res.event) ? res.event : res;
+              if (ev) {
+                window.__activeEventData = ev;
+                if (ev.slug) { window.__eventSlug = ev.slug; }
+                if (ev.musicUrl !== undefined) {
+                  window.__customWeddingMusicUrl = ev.musicUrl;
+                }
+                if (ev.theme && typeof window.applyThemePalette === 'function') {
+                  window.applyThemePalette(ev.theme);
+                }
               }
-              if (ev.theme && typeof window.applyThemePalette === 'function') {
-                window.applyThemePalette(ev.theme);
-              }
-            }
-            return ev;
-          })
-          .catch(function() { return null; });
+              return ev;
+            })
+            .catch(function() { return null; });
+        }
       } catch (e) {}
     })();
   </script>
@@ -660,7 +667,7 @@
       }
     })();
   </script>
-  <script type="module" crossorigin src="/assets/main-DM3xDQch.js"></script>
+  <script type="module" crossorigin src="/assets/main-DM3xDQch.js?v=20261208"></script>
   <link rel="stylesheet" crossorigin href="/assets/i18n-DctJJAsA.css">
   <style id="royal-invitation-core">
     /* Luxury Royal Footer & Finale Enhancements - Permanent Structure */
@@ -1626,12 +1633,13 @@
       }
 
       // 1. Resolve VIP Guest Personalization
+      const ssrG = window.__SSR_GUEST__ || null;
       let activeGuestInfo = {
-        name: decodeEntities(guestParam || window.__initialGuestName || ''),
-        category: decodeEntities(window.__SSR_GUEST_CATEGORY__ || 'VIP GUEST'),
-        tableNumber: decodeEntities(window.__SSR_GUEST_TABLE__ || ''),
-        maxGuests: 2,
-        attendeesCount: 2
+        name: decodeEntities(guestParam || (ssrG && ssrG.name) || window.__initialGuestName || ''),
+        category: decodeEntities((ssrG && ssrG.category) || window.__SSR_GUEST_CATEGORY__ || 'VIP GUEST'),
+        tableNumber: decodeEntities((ssrG && ssrG.tableNumber) || window.__SSR_GUEST_TABLE__ || ''),
+        maxGuests: (ssrG && ssrG.maxGuests) ? ssrG.maxGuests : 2,
+        attendeesCount: (ssrG && ssrG.attendeesCount) ? ssrG.attendeesCount : 2
       };
 
       const applyGuestDOM = () => {
@@ -1716,10 +1724,21 @@
           }
         }
 
-        // Keep enforcing to prevent any third-party script overrides
+        // Apply immediately and once late envelope mount completes (no 200ms polling loop)
         applyGuestDOM();
-        const timer = setInterval(applyGuestDOM, 200);
-        setTimeout(() => clearInterval(timer), 30000);
+        setTimeout(applyGuestDOM, 150);
+        setTimeout(applyGuestDOM, 600);
+        const envMountEl = document.getElementById('env-mount');
+        if (envMountEl && typeof MutationObserver !== 'undefined') {
+          const gObs = new MutationObserver(() => {
+            applyGuestDOM();
+            if (document.getElementById('env-card')) {
+              gObs.disconnect();
+            }
+          });
+          gObs.observe(envMountEl, { childList: true, subtree: true });
+          setTimeout(() => gObs.disconnect(), 5000);
+        }
       }
 
       // 1b. Resolve Event Details (Couple Names, Dates, Venue, Music, Media, Registry)
@@ -1912,6 +1931,9 @@
       function updateWaxSealEmblem(sealStyle, accentColor) {
         const sealBtn = document.getElementById('seal');
         if (!sealBtn) return;
+        const sealKey = (sealStyle || 'crown') + ':' + (accentColor || '#d9b15a');
+        if (sealBtn.dataset.customSealRendered === sealKey) return;
+        sealBtn.dataset.customSealRendered = sealKey;
         const svg = sealBtn.querySelector('svg');
         if (!svg) return;
 
@@ -3031,51 +3053,61 @@
           });
         }
 
-        // Helper to update both <source> and <img> in responsive <picture> or container
+        // Helper to request discrete CDN-friendly width on /api/asset/ URLs
+        const appendW = (u, w) => {
+          if (!u || typeof u !== 'string') return u;
+          if (!u.startsWith('/api/asset/')) return u;
+          if (/[?&]w=/.test(u)) return u.replace(/([?&]w=)\d+/, `$1${w}`);
+          return u.includes('?') ? `${u}&w=${w}` : `${u}?w=${w}`;
+        };
+
+        // Helper to update both <source> and <img> in responsive <picture> or container with dirty-check
         const applyImageToSelector = (containerSelector, imgUrl) => {
           if (!imgUrl) return;
           const container = document.querySelector(containerSelector);
           if (!container) return;
-          // Remove outdated <source> elements so browser does not lock onto previous cached sources
           const sources = container.querySelectorAll('source');
           sources.forEach(s => s.remove());
           const imgs = container.querySelectorAll('img');
           if (imgs.length > 0) {
             imgs.forEach(img => {
+              if (img.dataset.appliedSrc === imgUrl) return;
+              img.dataset.appliedSrc = imgUrl;
               img.src = imgUrl;
-              img.srcset = imgUrl;
+              img.removeAttribute('srcset');
               img.removeAttribute('sizes');
             });
           } else if (container.tagName === 'IMG') {
+            if (container.dataset.appliedSrc === imgUrl) return;
+            container.dataset.appliedSrc = imgUrl;
             container.src = imgUrl;
-            container.srcset = imgUrl;
+            container.removeAttribute('srcset');
             container.removeAttribute('sizes');
           }
         };
 
         // 3. Hero Cover Photo, 3D Gate Envelope Background, Pond & Couple Photos
         if (ev.coverImageUrl) {
-          applyImageToSelector('.gate__bg', ev.coverImageUrl);
-          applyImageToSelector('#hero-media', ev.coverImageUrl);
-          applyImageToSelector('#pond picture', ev.coverImageUrl);
+          const coverMain = appendW(ev.coverImageUrl, 1200);
+          const coverBlur = appendW(ev.coverImageUrl, 480);
+          const coverPond = appendW(ev.coverImageUrl, 800);
+          applyImageToSelector('.gate__bg-blur', coverBlur);
+          applyImageToSelector('.gate__bg-picture', coverMain);
+          applyImageToSelector('.hero__media-blur', coverBlur);
+          applyImageToSelector('#hero-media picture', coverMain);
+          applyImageToSelector('#pond picture', coverPond);
 
-          // Update any blur and main images directly and purge obsolete sources
-          document.querySelectorAll('.gate__bg img, #hero-media img').forEach(img => {
-            img.src = ev.coverImageUrl;
-            img.srcset = ev.coverImageUrl;
-            img.removeAttribute('sizes');
-          });
           document.querySelectorAll('.gate__bg source, #hero-media source').forEach(s => s.remove());
         }
         if (ev.couplePhotoUrl) {
-          applyImageToSelector('#couple-frame', ev.couplePhotoUrl);
+          applyImageToSelector('#couple-frame', appendW(ev.couplePhotoUrl, 800));
         } else if (ev.groomPhotoUrl) {
-          applyImageToSelector('#couple-frame', ev.groomPhotoUrl);
+          applyImageToSelector('#couple-frame', appendW(ev.groomPhotoUrl, 800));
         }
         if (ev.groomPhotoUrl) {
-          applyImageToSelector('#words .arch', ev.groomPhotoUrl);
+          applyImageToSelector('#words .arch', appendW(ev.groomPhotoUrl, 800));
         } else if (ev.bridePhotoUrl) {
-          applyImageToSelector('#words .arch', ev.bridePhotoUrl);
+          applyImageToSelector('#words .arch', appendW(ev.bridePhotoUrl, 800));
         }
 
         // 3a. Inside Formal Invitation Letter Honor Title & Body
@@ -3223,20 +3255,32 @@
           if (mapIframe && !mapIframe.dataset.synced) {
             mapIframe.dataset.synced = "true";
             const query = encodeURIComponent(ev.venueAddress || ev.venueName);
-            mapIframe.src = `https://maps.google.com/maps?q=${query}&z=15&output=embed`;
+            const mapUrl = `https://maps.google.com/maps?q=${query}&z=15&output=embed`;
+            if ('IntersectionObserver' in window) {
+              const mapObs = new IntersectionObserver((entries) => {
+                if (entries.some(entry => entry.isIntersecting)) {
+                  mapObs.disconnect();
+                  mapIframe.src = mapUrl;
+                }
+              }, { rootMargin: '500px' });
+              mapObs.observe(mapIframe);
+            } else {
+              setTimeout(() => { mapIframe.src = mapUrl; }, 3500);
+            }
           }
         }
 
         // 5a. Custom Uploaded Venue Map / Location Photo (Replaces default line map)
         if (ev.venuePhotoUrl) {
+          const venueUrl = appendW(ev.venuePhotoUrl, 800);
           const lineMap = document.getElementById('line-map');
           if (lineMap) {
             const currentImg = lineMap.querySelector('img[data-custom-venue]');
-            if (!currentImg || currentImg.getAttribute('src') !== ev.venuePhotoUrl) {
+            if (!currentImg || currentImg.getAttribute('src') !== venueUrl) {
               lineMap.innerHTML = `
                 <div class="custom-venue-photo-wrapper" style="position:relative;overflow:hidden;border-radius:14px;margin:0.5rem auto 0;box-shadow:0 8px 24px rgba(0,0,0,0.55);border:1.5px solid rgba(217,177,90,0.45);background:#0d0614;max-width:100%;">
-                  <a href="${ev.googleMapsUrl || ev.venuePhotoUrl}" target="_blank" rel="noopener" style="display:block;text-decoration:none;cursor:pointer;">
-                    <img data-custom-venue="true" src="${ev.venuePhotoUrl}" alt="Venue Location Map" style="width:100%;height:auto;max-height:520px;object-fit:contain;display:block;margin:0 auto;transition:transform 0.3s ease;" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'" />
+                  <a href="${ev.googleMapsUrl || venueUrl}" target="_blank" rel="noopener" style="display:block;text-decoration:none;cursor:pointer;">
+                    <img data-custom-venue="true" src="${venueUrl}" alt="Venue Location Map" loading="lazy" decoding="async" style="width:100%;height:auto;max-height:520px;object-fit:contain;display:block;margin:0 auto;transition:transform 0.3s ease;" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'" />
                     <div style="position:absolute;bottom:10px;right:10px;background:rgba(19,6,36,0.85);border:1px solid rgba(217,177,90,0.5);border-radius:8px;padding:6px 12px;font-size:0.75rem;color:#fbefc0;display:flex;align-items:center;gap:6px;pointer-events:none;backdrop-filter:blur(6px);box-shadow:0 3px 10px rgba(0,0,0,0.45);">
                       <svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:currentColor;"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>
                       <span style="font-family:var(--f-kh, sans-serif);font-weight:600;">ចុចដើម្បីបើកផែនទី</span>
@@ -3282,7 +3326,8 @@
             }
 
             const telContainer = document.getElementById('venue-tels');
-            if (telContainer) {
+            if (telContainer && telContainer.dataset.lastContactsHash !== String(ev.contacts)) {
+              telContainer.dataset.lastContactsHash = String(ev.contacts);
               let html = '';
               if (Array.isArray(contactList) && contactList.length > 0) {
                 html += contactList.map(c => `
@@ -3352,7 +3397,9 @@
 
         // 6. Programme Schedule (Authentic Traditional Khmer Wedding Ceremonies or Custom Schedule)
         const progList = document.getElementById('programme-list');
-        if (progList) {
+        const progLangKey = (document.body.getAttribute('data-lang') === 'en' ? 'en' : 'km') + ':' + String(ev.programme || '') + ':' + String(ev.eventDate || '') + ':' + String(ev.venueName || '');
+        if (progList && progList.dataset.lastProgKey !== progLangKey) {
+          progList.dataset.lastProgKey = progLangKey;
           let customProgramme = null;
           if (ev.programme) {
             try {
@@ -3583,7 +3630,7 @@
             fig.style.cssText = '--ar:3/4;--h:62svh;aspect-ratio:3/4;min-width:280px;max-width:390px;flex-shrink:0;margin:0 1.2rem;align-self:center;';
             fig.innerHTML = `
               <div class="shot__img" style="aspect-ratio:3/4;height:62svh;max-height:520px;border-radius:20px;overflow:hidden;border:2px solid #d9b15a;box-shadow:0 16px 40px rgba(0,0,0,0.65),0 0 20px rgba(217,177,90,0.25);">
-                <img src="${item.url}" alt="Wedding Story Photo" loading="lazy" style="width:100%;height:100%;object-fit:cover;object-position:center;border-radius:18px" />
+                <img src="${appendW(item.url, 640)}" alt="Wedding Story Photo" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover;object-position:center;border-radius:18px" />
               </div>
             `;
             storyTrack.appendChild(fig);
@@ -3600,7 +3647,8 @@
           } catch (e) {}
 
           const giftCards = document.getElementById('gift-cards');
-          if (giftCards) {
+          if (giftCards && giftCards.dataset.lastGiftHash !== String(ev.bankAccountInfo)) {
+            giftCards.dataset.lastGiftHash = String(ev.bankAccountInfo);
             const bankName = bankData ? decodeEntities(bankData.bankName || '') : '';
             const accNum = bankData ? decodeEntities(bankData.accountNumber || '') : decodeEntities(ev.bankAccountInfo);
             const accName = bankData ? decodeEntities(bankData.accountName || '') : '';
@@ -3729,7 +3777,7 @@
                 <div data-orn="divider"></div>
               </div>
               <div style="position:relative;padding-top:56.25%;border-radius:20px;overflow:hidden;border:1.5px solid #d9b15a;box-shadow:0 20px 45px rgba(0,0,0,0.7);background:#000">
-                <iframe src="${embedUrl}" style="position:absolute;top:0;left:0;width:100%;height:100%;border:none" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                <iframe src="${embedUrl}" loading="lazy" style="position:absolute;top:0;left:0;width:100%;height:100%;border:none" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
               </div>
             `;
             const gallerySec = document.getElementById('gallery');
@@ -3772,7 +3820,7 @@
           function openLb(index) {
             if (!photoList.length) return;
             currentLbIdx = (index + photoList.length) % photoList.length;
-            if (lbImg) lbImg.src = photoList[currentLbIdx].url;
+            if (lbImg) lbImg.src = appendW(photoList[currentLbIdx].url, 1400);
             if (lbCount) {
               lbCount.textContent = `${currentLbIdx + 1} / ${photoList.length}`;
             }
@@ -3809,7 +3857,7 @@
 
             if (item.mediaType === 'VIDEO') {
               card.innerHTML = `
-                <video src="${item.url}" muted loop playsinline style="width:100%;height:100%;object-fit:cover"></video>
+                <video src="${item.url}" preload="none" muted loop playsinline style="width:100%;height:100%;object-fit:cover"></video>
                 <div style="position:absolute;top:10px;right:10px;background:rgba(0,0,0,0.6);border-radius:50%;width:32px;height:32px;display:flex;align-items:center;justify-content:center;color:#fbefc0;pointer-events:none">
                   <svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:currentColor"><path d="M8 5v14l11-7z"/></svg>
                 </div>
@@ -3821,7 +3869,7 @@
             } else {
               const photoIndex = photoList.indexOf(item);
               card.innerHTML = `
-                <img src="${item.url}" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover" />
+                <img src="${appendW(item.url, 640)}" alt="" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover" />
               `;
               card.onclick = () => {
                 openLb(photoIndex !== -1 ? photoIndex : 0);
@@ -3843,7 +3891,6 @@
               window.applyThemePalette(activeEventData.theme);
             }
             applyEventDOM();
-            loadWishes();
           }
         };
 
@@ -3852,21 +3899,22 @@
         }
         if (window.__SSR_EVENT__) {
           handleEventData(window.__SSR_EVENT__);
-        }
-        if (window.__activeEventData) {
+        } else if (window.__activeEventData) {
           handleEventData(window.__activeEventData);
         }
 
         if (window.__eventPromise) {
           try {
             const data = await window.__eventPromise;
-            handleEventData(data);
+            if (data && data !== window.__SSR_EVENT__) {
+              handleEventData(data);
+            }
           } catch (e) {}
-        } else {
+        } else if (!window.__SSR_EVENT__) {
           try {
             var s = window.__eventSlug || '';
-            var url = s ? ('/api/events?slug=' + encodeURIComponent(s) + '&_t=' + Date.now()) : ('/api/events?_t=' + Date.now());
-            const res = await fetch(url, { cache: 'no-store' });
+            var url = s ? ('/api/events?slug=' + encodeURIComponent(s)) : '/api/events';
+            const res = await fetch(url);
             if (res.ok) {
               const data = await res.json();
               handleEventData(data);
@@ -3877,8 +3925,19 @@
         }
 
         applyEventDOM();
-        const evTimer = setInterval(applyEventDOM, 300);
-        setTimeout(() => clearInterval(evTimer), 30000);
+        setTimeout(applyEventDOM, 150);
+        setTimeout(applyEventDOM, 700);
+        const envMountEl = document.getElementById('env-mount');
+        if (envMountEl && typeof MutationObserver !== 'undefined') {
+          const evObs = new MutationObserver(() => {
+            applyEventDOM();
+            if (document.getElementById('tri-l') && document.getElementById('tri-r')) {
+              evObs.disconnect();
+            }
+          });
+          evObs.observe(envMountEl, { childList: true, subtree: true });
+          setTimeout(() => evObs.disconnect(), 5000);
+        }
       }
 
       // 2. Load and submit Wishes
@@ -4007,12 +4066,39 @@
         });
       }
 
+      let wishesLoaded = false;
+      async function scheduleWishesLoad() {
+        if (wishesLoaded) return;
+        const wishesEl = document.getElementById('wishes-list') || document.getElementById('rsvp');
+        if (wishesEl && 'IntersectionObserver' in window) {
+          const wObs = new IntersectionObserver((entries) => {
+            if (entries.some(entry => entry.isIntersecting)) {
+              wObs.disconnect();
+              if (!wishesLoaded) {
+                wishesLoaded = true;
+                loadWishes();
+              }
+            }
+          }, { rootMargin: '600px' });
+          wObs.observe(wishesEl);
+          setTimeout(() => {
+            if (!wishesLoaded) {
+              wishesLoaded = true;
+              loadWishes();
+            }
+          }, 3000);
+        } else {
+          wishesLoaded = true;
+          loadWishes();
+        }
+      }
+
       if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', () => { resolveGuest(); resolveEvent(); loadWishes(); });
+        document.addEventListener('DOMContentLoaded', () => { resolveGuest(); resolveEvent(); scheduleWishesLoad(); });
       } else {
         resolveGuest();
         resolveEvent();
-        loadWishes();
+        scheduleWishesLoad();
       }
     })();
   </script>
@@ -4020,6 +4106,7 @@
   <!-- Ambient Particle Animation Engine -->
   <script>
     (function() {
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       const canvas = document.getElementById('ambient-particles');
       if (!canvas) return;
       const ctx = canvas.getContext('2d');
@@ -4027,6 +4114,7 @@
 
       let width = (canvas.width = window.innerWidth);
       let height = (canvas.height = window.innerHeight);
+      const isMobile = () => width < 768;
 
       function handleResize() {
         width = canvas.width = window.innerWidth;
@@ -4039,6 +4127,7 @@
       let animId = null;
       let particles = [];
       let lastFireworkTime = 0;
+      let lastFrameTime = 0;
 
       function initParticles(mode) {
         particles = [];
@@ -4136,8 +4225,10 @@
         ctx.translate(x, y);
         ctx.rotate(angle);
         ctx.fillStyle = accent;
-        ctx.shadowColor = accent;
-        ctx.shadowBlur = 6;
+        if (!isMobile()) {
+          ctx.shadowColor = accent;
+          ctx.shadowBlur = 6;
+        }
         const flapScale = Math.sin(flap);
         ctx.save();
         ctx.scale(flapScale, 1);
@@ -4166,6 +4257,12 @@
           animId = requestAnimationFrame(updateAndRender);
           return;
         }
+        // Throttle to ~30fps to save CPU/battery on mobile devices
+        if (now - lastFrameTime < 32) {
+          animId = requestAnimationFrame(updateAndRender);
+          return;
+        }
+        lastFrameTime = now;
 
         ctx.clearRect(0, 0, width, height);
 
@@ -4196,8 +4293,10 @@
             ctx.save();
             ctx.globalAlpha = a;
             ctx.fillStyle = accent;
-            ctx.shadowColor = accent;
-            ctx.shadowBlur = 8;
+            if (!isMobile()) {
+              ctx.shadowColor = accent;
+              ctx.shadowBlur = 8;
+            }
             ctx.beginPath();
             ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
             ctx.fill();
@@ -4227,8 +4326,10 @@
             ctx.save();
             ctx.globalAlpha = p.alpha;
             ctx.fillStyle = '#f43f5e';
-            ctx.shadowColor = '#fb7185';
-            ctx.shadowBlur = 6;
+            if (!isMobile()) {
+              ctx.shadowColor = '#fb7185';
+              ctx.shadowBlur = 6;
+            }
             drawHeart(ctx, p.x, p.y, p.size);
             ctx.restore();
           });
@@ -4264,8 +4365,10 @@
             ctx.save();
             ctx.globalAlpha = p.alpha;
             ctx.fillStyle = p.color;
-            ctx.shadowColor = p.color;
-            ctx.shadowBlur = 4;
+            if (!isMobile()) {
+              ctx.shadowColor = p.color;
+              ctx.shadowBlur = 4;
+            }
             ctx.beginPath();
             ctx.arc(p.x, p.y, 1.8, 0, Math.PI * 2);
             ctx.fill();
@@ -4290,8 +4393,13 @@
         }
       };
 
-      // Start initial ambient particles
-      window.__switchAnimationMode('falling-petals', '#d9b15a');
+      // Defer initial ambient particles until after initial paint
+      const startParticles = () => window.__switchAnimationMode('falling-petals', '#d9b15a');
+      if ('requestIdleCallback' in window) {
+        requestIdleCallback(startParticles, { timeout: 900 });
+      } else {
+        setTimeout(startParticles, 700);
+      }
     })();
 
     // Discreet Admin Portal Access: Ctrl+Shift+L or Triple-click on footer copyright
