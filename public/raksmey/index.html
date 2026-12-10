@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <meta name="theme-color" content="#2a2f16" />
+  <meta name="theme-color" content="#250e44" />
   <title>សិរីសួស្តីអាពាហ៍ពិពាហ៍ · ហឿន ផានិត & សៀ ស្រីនិត</title>
   <meta name="description" content="សូមគោរពអញ្ជើញចូលរួមពិធីអាពាហ៍ពិពាហ៍ ហឿន ផានិត & សៀ ស្រីនិត · Hoeurn Phanith & Seourr Sreynith wedding invitation" />
   <meta property="og:type" content="website" />
@@ -196,16 +196,43 @@
       },
     };
 
+    window.__toRgba = function(hex, alpha) {
+      try {
+        var h = String(hex || '').replace('#', '').trim();
+        if (h.length === 3) h = h[0]+h[0]+h[1]+h[1]+h[2]+h[2];
+        if (h.length >= 6) {
+          var r = parseInt(h.slice(0, 2), 16);
+          var g = parseInt(h.slice(2, 4), 16);
+          var b = parseInt(h.slice(4, 6), 16);
+          if (!isNaN(r) && !isNaN(g) && !isNaN(b)) {
+            return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
+          }
+        }
+      } catch (e) {}
+      return 'rgba(18,15,11,' + alpha + ')';
+    };
+
     window.resolvePalette = function(themeVal) {
-      if (!themeVal || themeVal === 'royal_khmer_purple') return window.THEME_PALETTES.royal_khmer_olive;
+      if (!themeVal) return window.THEME_PALETTES.royal_khmer_purple;
       try {
         if (typeof themeVal === 'string' && themeVal.startsWith('{')) {
           var parsed = JSON.parse(themeVal);
           var presetId = parsed.preset || parsed.id;
-          if (!presetId || presetId === 'royal_khmer_purple') {
-            return window.THEME_PALETTES.royal_khmer_olive;
-          }
-          var base = window.THEME_PALETTES[presetId] || window.THEME_PALETTES.royal_khmer_olive;
+          var tplMap = {
+            'olive-heritage': 'royal_khmer_olive',
+            'modern-minimal': 'modern_obsidian',
+            'romantic-floral': 'romantic_blossom',
+            'celestial-midnight': 'midnight_sapphire',
+            'imperial-emerald': 'emerald_green',
+            'golden-elegance': 'luxury_gold',
+            'ruby-majesty': 'ruby_red',
+            'glass-crystal': 'modern_obsidian',
+            'royal-heritage': 'royal_khmer_purple'
+          };
+          var mappedPreset = (presetId && presetId !== 'custom' && window.THEME_PALETTES[presetId])
+            ? presetId
+            : (tplMap[parsed.templateStyle] || 'royal_khmer_purple');
+          var base = window.THEME_PALETTES[mappedPreset] || window.THEME_PALETTES.royal_khmer_purple;
 
           var primary = parsed.primary || base.primary;
           var accent = parsed.accent || base.accent;
@@ -215,7 +242,7 @@
 
           return {
             primary: primary,
-            night: base.night || '#120f0b',
+            night: base.night || '#0e051c',
             accent: accent,
             accentLight: base.accentLight || '#fbefc0',
             envelope: envelope,
@@ -230,7 +257,7 @@
       if (window.THEME_PALETTES[themeVal]) {
         return window.THEME_PALETTES[themeVal];
       }
-      return window.THEME_PALETTES.royal_khmer_olive;
+      return window.THEME_PALETTES.royal_khmer_purple;
     };
 
     window.applyThemePalette = function(themeVal) {
@@ -280,11 +307,23 @@
         document.addEventListener('DOMContentLoaded', applyBodyDatasets);
       }
 
-      var isOliveBase = (pal.envelope === '#687437');
+      var isOliveBase = (String(pal.envelope).toLowerCase() === '#687437');
       var sectionAlt = isOliveBase ? '#3a4120' : pal.envelope;
       var sectionDeep = isOliveBase ? '#1d2010' : pal.night;
-      var paperBg = isOliveBase ? 'rgba(72, 65, 38, 0.86)' : pal.card;
+      var paperBg = isOliveBase ? 'rgba(72, 65, 38, 0.88)' : window.__toRgba(pal.card, 0.92);
       var embossColor = isOliveBase ? '#5e6a2f' : pal.accent;
+      var shadeSoft = window.__toRgba(pal.night, 0.45);
+      var shadeMid = window.__toRgba(pal.night, 0.78);
+      var shadeStrong = window.__toRgba(pal.night, 0.92);
+      var hudTop = window.__toRgba(pal.night, 0.92);
+      var hudMid = window.__toRgba(pal.night, 0.65);
+      var hudEnd = window.__toRgba(pal.night, 0);
+      var progGlow = window.__toRgba(pal.envelope, 0.42);
+      var progGrid = window.__toRgba(pal.accent, 0.05);
+      var envTexImg = isOliveBase ? 'url(/tex/paper-olive.webp)' : 'url(/tex/paper-cream.webp)';
+      var envBlendMode = isOliveBase ? 'soft-light, normal' : 'normal, multiply';
+      var liningTexImg = isOliveBase ? 'url(/tex/paper-olive.webp)' : 'url(/tex/paper-cream.webp)';
+      var liningBlendMode = isOliveBase ? 'normal, soft-light' : 'normal, multiply';
 
       var css = `
         :root {
@@ -292,8 +331,8 @@
           --olive-900: ${pal.primary} !important;
           --olive-800: ${sectionAlt} !important;
           --olive-700: ${pal.envelope} !important;
-          --olive-500: #6b7536 !important;
-          --olive-300: #a3aa72 !important;
+          --olive-500: ${pal.accent} !important;
+          --olive-300: ${pal.accentLight} !important;
           --bg: ${pal.primary} !important;
           --night: ${pal.night} !important;
           --teak: ${sectionAlt} !important;
@@ -323,7 +362,11 @@
           padding: max(14px, env(safe-area-inset-top)) 16px max(14px, env(safe-area-inset-bottom)) !important;
         }
         .gate:after {
-          background: radial-gradient(85% 65% at 50% 48%, rgba(18, 15, 11, 0.45) 0%, rgba(12, 10, 7, 0.86) 100%) !important;
+          background: radial-gradient(85% 65% at 50% 48%, ${shadeSoft} 0%, ${shadeStrong} 100%) !important;
+        }
+        .hero.cover .hero__shade {
+          z-index: 2 !important;
+          background: radial-gradient(88% 68% at 50% 44%, ${shadeSoft} 0%, ${shadeMid} 68%, ${shadeStrong} 100%), linear-gradient(180deg, ${hudMid} 0%, ${window.__toRgba(pal.night, 0.25)} 42%, ${shadeStrong} 100%) !important;
         }
         .gate__stage {
           gap: clamp(0.9rem, 2.8vh, 1.85rem) !important;
@@ -379,9 +422,9 @@
         }
         .e2__back, .e2__pocket-l:before, .e2__pocket-r:before, .e2__pocket-b:before, .e2__flap-front, .tri__out, .e2__tri--l .tri__out, .e2__tri--r .tri__out {
           background-color: ${pal.envelope} !important;
-          background-image: linear-gradient(155deg, rgba(255,255,255,0.06) 0%, rgba(0,0,0,0.16) 100%), url(/tex/paper-olive.webp) !important;
+          background-image: linear-gradient(155deg, rgba(255,255,255,0.08) 0%, rgba(0,0,0,0.2) 100%), ${envTexImg} !important;
           background-size: cover, 320px !important;
-          background-blend-mode: soft-light, normal !important;
+          background-blend-mode: ${envBlendMode} !important;
           filter: none !important;
           -webkit-filter: none !important;
         }
@@ -391,17 +434,18 @@
         }
         /* ENVELOPE INNER FLAP & OPEN TRI-FOLD LINING */
         .e2__flap-back {
-          background-color: #e2d6b6 !important;
-          background-image: url(/tex/paper-lining.webp) !important;
-          background-size: 320px !important;
+          background-color: ${isOliveBase ? '#e2d6b6' : pal.lining} !important;
+          background-image: ${isOliveBase ? 'url(/tex/paper-lining.webp)' : `radial-gradient(circle at 50% 25%, ${pal.accent}22 0%, ${pal.lining} 78%, rgba(0,0,0,0.32) 100%), url(/tex/paper-cream.webp)`} !important;
+          background-size: ${isOliveBase ? '320px' : 'cover, 320px'} !important;
+          background-blend-mode: ${isOliveBase ? 'normal' : 'normal, multiply'} !important;
           box-shadow: inset 0 -30px 40px rgba(0,0,0,0.22) !important;
           filter: none !important;
           -webkit-filter: none !important;
         }
         .tri__in, .e2__tri--l .tri__in, .e2__tri--r .tri__in {
           background-color: ${pal.lining} !important;
-          background-image: radial-gradient(circle at 50% 25%, ${pal.accent}24 0%, ${pal.lining} 75%, rgba(0,0,0,0.28) 100%), url(/tex/paper-olive.webp) !important;
-          background-blend-mode: normal, soft-light !important;
+          background-image: radial-gradient(circle at 50% 25%, ${pal.accent}24 0%, ${pal.lining} 75%, rgba(0,0,0,0.28) 100%), ${liningTexImg} !important;
+          background-blend-mode: ${liningBlendMode} !important;
           box-shadow: inset 0 -30px 40px rgba(0,0,0,0.35) !important;
           filter: none !important;
           -webkit-filter: none !important;
@@ -728,7 +772,7 @@
         /* SECTIONS */
         .programme {
           background-color: ${sectionDeep} !important;
-          background-image: radial-gradient(75% 65% at 50% 45%, rgba(58,65,32,0.48) 0%, rgba(18,15,11,0.92) 100%), repeating-linear-gradient(45deg, rgba(217,177,90,0.04) 0 1px, transparent 1px 44px), repeating-linear-gradient(-45deg, rgba(217,177,90,0.04) 0 1px, transparent 1px 44px) !important;
+          background-image: radial-gradient(75% 65% at 50% 45%, ${progGlow} 0%, ${shadeStrong} 100%), repeating-linear-gradient(45deg, ${progGrid} 0 1px, transparent 1px 44px), repeating-linear-gradient(-45deg, ${progGrid} 0 1px, transparent 1px 44px) !important;
         }
         .couple, .gift, .finale {
           background-color: ${pal.lining} !important;
@@ -741,7 +785,7 @@
           border: none !important;
         }
         .hud:before {
-          background: linear-gradient(rgba(29, 32, 16, 0.92) 0%, rgba(29, 32, 16, 0.65) 55%, rgba(29, 32, 16, 0) 100%) !important;
+          background: linear-gradient(${hudTop} 0%, ${hudMid} 55%, ${hudEnd} 100%) !important;
         }
         .chip, .rsvp-pill {
           background: ${sectionDeep}e6 !important;
@@ -932,15 +976,85 @@
         .pond__shade {
           background: linear-gradient(${pal.night}eb 0%, ${pal.night}99 55%, ${pal.night}00 100%) !important;
         }
+        /* === DASHBOARD TEMPLATE DESIGN OVERLAYS === */
+        body[data-template-style="royal-heritage"] .card,
+        body[data-template-style="royal-heritage"] .paper,
+        body[data-template-style="royal-heritage"] .e2__card,
+        body[data-template-style="olive-heritage"] .card,
+        body[data-template-style="olive-heritage"] .paper,
+        body[data-template-style="olive-heritage"] .e2__card {
+          border-radius: 20px !important;
+          box-shadow: 0 15px 40px rgba(0,0,0,0.5), 0 0 22px ${pal.accent}22 !important;
+          border: 1.5px solid ${pal.accent}55 !important;
+        }
+        body[data-template-style="modern-minimal"] .card,
+        body[data-template-style="modern-minimal"] .paper,
+        body[data-template-style="modern-minimal"] .e2__card {
+          border-radius: 12px !important;
+          border: 1px solid ${pal.accent}60 !important;
+          backdrop-filter: blur(14px) !important;
+          box-shadow: 0 12px 35px rgba(0,0,0,0.5) !important;
+        }
+        body[data-template-style="modern-minimal"] .btn,
+        body[data-template-style="modern-minimal"] .chip {
+          border-radius: 8px !important;
+        }
+        body[data-template-style="romantic-floral"] .card,
+        body[data-template-style="romantic-floral"] .paper,
+        body[data-template-style="romantic-floral"] .e2__card {
+          border-radius: 28px !important;
+          box-shadow: 0 16px 45px rgba(0,0,0,0.45), 0 0 30px ${pal.accent}35 !important;
+          border: 1.5px solid ${pal.accent}60 !important;
+        }
+        body[data-template-style="celestial-midnight"] .card,
+        body[data-template-style="celestial-midnight"] .paper,
+        body[data-template-style="celestial-midnight"] .e2__card,
+        body[data-template-style="imperial-emerald"] .card,
+        body[data-template-style="imperial-emerald"] .paper,
+        body[data-template-style="imperial-emerald"] .e2__card,
+        body[data-template-style="ruby-majesty"] .card,
+        body[data-template-style="ruby-majesty"] .paper,
+        body[data-template-style="ruby-majesty"] .e2__card {
+          border-radius: 20px !important;
+          box-shadow: 0 20px 50px rgba(0,0,0,0.65), 0 0 30px ${pal.accent}35 !important;
+          border: 1.5px solid ${pal.accent}70 !important;
+        }
+        body[data-template-style="golden-elegance"] .card,
+        body[data-template-style="golden-elegance"] .paper,
+        body[data-template-style="golden-elegance"] .e2__card {
+          border-radius: 16px !important;
+          border: 2px solid ${pal.accent}80 !important;
+          outline: 1.5px dashed ${pal.accent}45 !important;
+          outline-offset: -6px !important;
+        }
+        body[data-template-style="glass-crystal"] .card,
+        body[data-template-style="glass-crystal"] .paper,
+        body[data-template-style="glass-crystal"] .e2__card {
+          border-radius: 20px !important;
+          backdrop-filter: blur(20px) saturate(160%) !important;
+          background: rgba(255, 255, 255, 0.06) !important;
+          border: 1px solid rgba(255, 255, 255, 0.28) !important;
+        }
+        body[data-frame-style="dual-line"] .card,
+        body[data-frame-style="dual-line"] .paper {
+          outline: 1.5px solid ${pal.accent}55 !important;
+          outline-offset: -7px !important;
+        }
+        body[data-frame-style="scalloped"] .card,
+        body[data-frame-style="scalloped"] .paper {
+          border-radius: 32px !important;
+        }
       `;
       dynamicStyle.textContent = css;
       if (document.head && dynamicStyle.parentNode !== document.head) {
         document.head.appendChild(dynamicStyle);
       }
+      var metaThemeEl = document.querySelector('meta[name="theme-color"]');
+      if (metaThemeEl) metaThemeEl.content = pal.primary;
     };
-    // Immediately invoke with olive palette default so initial render matches reference immediately
+    // Invoke with active dashboard theme (falls back cleanly to royal_khmer_purple matching EventClient)
     try {
-      window.applyThemePalette(window.__activeEventData ? window.__activeEventData.theme : 'royal_khmer_olive');
+      window.applyThemePalette(window.__activeEventData ? window.__activeEventData.theme : 'royal_khmer_purple');
     } catch(e) {}
   </script>
   <script>
@@ -972,12 +1086,12 @@
     /* Luxury Royal Footer & Finale Enhancements - Permanent Structure */
     .footer.royal-footer {
       position: relative !important;
-      background: radial-gradient(ellipse 90% 80% at 50% 0%, #2a2f16 0%, #1d2010 50%, #120f0b 100%) !important;
+      background: radial-gradient(ellipse 90% 80% at 50% 0%, var(--bg, #250e44) 0%, var(--night, #0e051c) 100%) !important;
       border-top: 1px solid rgba(217, 177, 90, 0.38) !important;
       box-shadow: 0 -20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(251, 239, 192, 0.16) !important;
       padding: 4rem 1.5rem max(3rem, env(safe-area-inset-bottom)) !important;
       text-align: center !important;
-      color: #f5efdd !important;
+      color: var(--paper-ink, #f5efdd) !important;
       overflow: hidden !important;
     }
     .footer.royal-footer::before {
@@ -1011,9 +1125,9 @@
       gap: 0.65rem;
       padding: 0.8rem 1.8rem;
       border-radius: 9999px;
-      background: linear-gradient(135deg, rgba(58, 65, 32, 0.9), rgba(29, 32, 16, 0.95));
+      background: linear-gradient(135deg, var(--teak, #431475), var(--bg, #250e44));
       border: 1px solid rgba(217, 177, 90, 0.58);
-      color: #fbefc0;
+      color: var(--foil-hi, #fbefc0);
       font-size: 0.85rem;
       font-weight: 600;
       letter-spacing: 0.03em;
@@ -1023,9 +1137,9 @@
     }
     .rf__btn-top:hover {
       transform: translateY(-2px);
-      border-color: #d9b15a;
+      border-color: var(--foil, #d9b15a);
       box-shadow: 0 8px 25px rgba(0, 0, 0, 0.5);
-      background: linear-gradient(135deg, #4f5a26, #2a2f16);
+      background: var(--bg, #250e44);
       color: #ffffff;
     }
     .rf__icon-arrow {
@@ -1067,7 +1181,7 @@
       align-items: center;
       padding: 1.25rem 2.4rem;
       border-radius: 24px;
-      background: radial-gradient(circle at 50% 30%, rgba(58, 65, 32, 0.55), rgba(24, 26, 14, 0.85));
+      background: var(--paper, rgba(40, 13, 76, 0.78));
       border: 1px solid rgba(217, 177, 90, 0.45);
       box-shadow: inset 0 0 20px rgba(217, 177, 90, 0.12), 0 10px 25px rgba(0, 0, 0, 0.4);
     }
@@ -1111,7 +1225,7 @@
     .rf__blessing-box {
       max-width: 660px;
       width: 100%;
-      background: rgba(29, 32, 16, 0.65);
+      background: var(--paper, rgba(40, 13, 76, 0.65));
       border: 1px solid rgba(217, 177, 90, 0.28);
       border-radius: 20px;
       padding: 1.75rem 1.6rem;
@@ -1148,10 +1262,10 @@
       gap: 0.75rem;
       padding: 0.65rem 1.4rem;
       border-radius: 9999px;
-      background: rgba(24, 26, 14, 0.75);
+      background: var(--night, rgba(14, 5, 28, 0.75));
       border: 1px solid rgba(217, 177, 90, 0.32);
       font-size: 0.82rem;
-      color: #f5efdd;
+      color: var(--paper-ink, #f5efdd);
     }
     .rf__meta-item {
       display: inline-flex !important;
@@ -1187,17 +1301,17 @@
       align-items: center;
       padding: 0.45rem 1rem;
       border-radius: 9999px;
-      background: rgba(42, 47, 22, 0.72);
+      background: var(--paper, rgba(40, 13, 76, 0.72));
       border: 1px solid rgba(217, 177, 90, 0.28);
-      color: rgba(251, 239, 192, 0.92);
+      color: var(--foil-hi, #fbefc0);
       font-size: 0.78rem;
       font-weight: 500;
       text-decoration: none;
       transition: all 0.25s ease;
     }
     .rf__nav-link:hover {
-      background: rgba(79, 90, 38, 0.75);
-      border-color: rgba(217, 177, 90, 0.65);
+      background: var(--teak, rgba(67, 20, 117, 0.85));
+      border-color: var(--foil, #d9b15a);
       color: #ffffff;
       transform: translateY(-1.5px);
     }
@@ -1238,14 +1352,14 @@
     /* Finale share buttons enhancement */
     .finale .share {
       border: 1px solid rgba(217, 177, 90, 0.38) !important;
-      background: rgba(42, 47, 22, 0.72) !important;
-      color: #fbefc0 !important;
+      background: var(--paper, rgba(40, 13, 76, 0.72)) !important;
+      color: var(--foil-hi, #fbefc0) !important;
       border-radius: 14px !important;
       transition: all 0.3s ease !important;
     }
     .finale .share:hover {
-      border-color: #d9b15a !important;
-      background: rgba(79, 90, 38, 0.85) !important;
+      border-color: var(--foil, #d9b15a) !important;
+      background: var(--teak, rgba(67, 20, 117, 0.85)) !important;
       transform: translateY(-2px) !important;
       box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4) !important;
       color: #ffffff !important;
@@ -1261,29 +1375,26 @@
       max-width: 100px !important;
     }
     .toast {
-      background: #2a2f16 !important;
-      border: 1px solid #d9b15a !important;
-      color: #fbefc0 !important;
+      background: var(--bg, #250e44) !important;
+      border: 1px solid var(--foil, #d9b15a) !important;
+      color: var(--foil-hi, #fbefc0) !important;
     }
     .lightbox {
-      background: rgba(18, 15, 11, 0.95) !important;
-    }
-    .pond__shade {
-      background: linear-gradient(rgba(18, 15, 11, 0.88) 0%, rgba(18, 15, 11, 0.62) 55%, rgba(18, 15, 11, 0) 100%) !important;
+      background: var(--night, rgba(14, 5, 28, 0.95)) !important;
     }
     ::selection {
-      background: #687437 !important;
+      background: var(--olive-700, #431475) !important;
       color: #ffffff !important;
     }
 
-    /* Full-bleed wedding photography behind envelope gate & hero cover with warm dark overlay */
+    /* Full-bleed wedding photography behind envelope gate & hero cover with theme overlay */
     .gate__bg {
       position: absolute !important;
       inset: 0 !important;
       width: 100% !important;
       height: 100% !important;
       overflow: hidden !important;
-      background: #120f0b !important;
+      background: var(--night, #0e051c) !important;
       z-index: 0 !important;
     }
     .gate__bg-blur,
@@ -1320,7 +1431,7 @@
       width: 100% !important;
       height: 100% !important;
       overflow: hidden !important;
-      background: #120f0b !important;
+      background: var(--night, #0e051c) !important;
     }
     .hero__media picture {
       position: absolute !important;
@@ -1601,7 +1712,7 @@
 
       <!-- 5c. Custom Venue Map QR Code (Scan to open Google Maps) -->
       <div id="venue-qr-block" style="display:none;margin:2rem auto;max-width:360px;text-align:center;">
-        <div class="venue-qr-card" style="position:relative;background:linear-gradient(155deg, rgba(42,47,22,0.92), rgba(24,26,14,0.96));border:1.5px solid rgba(217,177,90,0.45);border-radius:20px;padding:1.4rem 1.2rem 1.2rem;box-shadow:0 12px 32px rgba(0,0,0,0.5);backdrop-filter:blur(8px);">
+        <div class="venue-qr-card" style="position:relative;background:linear-gradient(155deg, var(--olive-800, #431475), var(--night, #0e051c));border:1.5px solid var(--foil, #d9b15a);border-radius:20px;padding:1.4rem 1.2rem 1.2rem;box-shadow:0 12px 32px rgba(0,0,0,0.5);backdrop-filter:blur(8px);">
           <div style="display:inline-flex;align-items:center;gap:6px;background:rgba(217,177,90,0.15);border:1px solid rgba(217,177,90,0.4);border-radius:999px;padding:4px 14px;margin-bottom:0.8rem;">
             <svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:var(--foil-hi, #d9b15a);"><path d="M3 3h8v8H3V3zm2 2v4h4V5H5zm8-2h8v8h-8V3zm2 2v4h4V5h-4zM3 13h8v8H3v-8zm2 2v4h4v-4H5zm13-2h3v2h-3v-2zm-5 0h2v3h-2v-3zm2 3h3v2h-3v-2zm3 3h3v3h-3v-3zm-3 0h2v3h-2v-3zm-5-3h3v3h-3v-3z"/></svg>
             <span class="venue-qr-badge" style="font-size:0.75rem;font-weight:700;letter-spacing:0.04em;color:var(--foil-hi, #fbefc0);font-family:var(--f-kh, sans-serif);">QR CODE ផែនទី</span>
@@ -1621,7 +1732,7 @@
           </div>
 
           <div>
-            <a id="venue-qr-btn" href="#" target="_blank" rel="noopener noreferrer" class="btn" style="display:inline-flex;align-items:center;gap:0.45rem;padding:0.72rem 1.4rem;min-height:44px;font-size:0.88rem;border-radius:999px;background:linear-gradient(135deg, #fbefc0, #d9b15a);color:#120f0b;font-weight:700;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,0.35);transition:all 0.2s ease;">
+            <a id="venue-qr-btn" href="#" target="_blank" rel="noopener noreferrer" class="btn" style="display:inline-flex;align-items:center;gap:0.45rem;padding:0.72rem 1.4rem;min-height:44px;font-size:0.88rem;border-radius:999px;background:linear-gradient(135deg, var(--foil-hi, #fbefc0), var(--foil, #d9b15a));color:var(--night, #0e051c);font-weight:700;text-decoration:none;box-shadow:0 4px 14px rgba(0,0,0,0.35);transition:all 0.2s ease;">
               <svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:currentColor;"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>
               <span class="venue-qr-btn-text">បើកផែនទី Google Maps</span>
             </a>
@@ -1640,7 +1751,7 @@
 
       <!-- 5d. Custom Dress Code & Attire Color Palette -->
       <div id="dresscode-block" style="display:none;margin:2.5rem auto 1rem;max-width:480px;text-align:center;">
-        <div class="dresscode-card" style="position:relative;background:linear-gradient(155deg, rgba(58,65,32,0.92), rgba(29,32,16,0.96));border:1.5px solid rgba(217,177,90,0.45);border-radius:22px;padding:1.6rem 1.4rem 1.5rem;box-shadow:0 12px 32px rgba(0,0,0,0.5);backdrop-filter:blur(8px);">
+        <div class="dresscode-card" style="position:relative;background:linear-gradient(155deg, var(--olive-800, #431475), var(--bg, #250e44));border:1.5px solid var(--foil, #d9b15a);border-radius:22px;padding:1.6rem 1.4rem 1.5rem;box-shadow:0 12px 32px rgba(0,0,0,0.5);backdrop-filter:blur(8px);">
           <!-- Top badge -->
           <div style="display:inline-flex;align-items:center;gap:6px;background:rgba(217,177,90,0.15);border:1px solid rgba(217,177,90,0.4);border-radius:999px;padding:4px 14px;margin-bottom:0.8rem;">
             <svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:var(--foil-hi, #d9b15a);"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
@@ -1678,29 +1789,29 @@
       </div>
       <div class="rsvp__grid" style="max-width:1100px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:2rem">
         <!-- RSVP Form -->
-        <div class="card" style="background:#2a2f16;border:1px solid rgba(217,177,90,0.4);border-radius:18px;padding:1.75rem;box-shadow:0 15px 35px rgba(0,0,0,0.5)">
+        <div class="card" style="background:var(--paper, #280d4c);border:1px solid var(--foil, #d9b15a);border-radius:18px;padding:1.75rem;box-shadow:0 15px 35px rgba(0,0,0,0.5)">
           <h3 class="display foil" style="font-size:1.35rem;margin-bottom:1rem">ការឆ្លើយតប (RSVP)</h3>
           <form id="rsvp-form" style="display:grid;gap:1.1rem">
             <div class="field" style="display:grid;gap:0.4rem">
               <label for="rsvp-name" style="color:var(--foil-hi);font-size:0.85rem;font-weight:600;line-height:1.7">ឈ្មោះភ្ញៀវកិត្តិយស (Your Name)</label>
-              <input type="text" id="rsvp-name" required class="input" style="background:#1d2010;border:1px solid rgba(217,177,90,0.35);border-radius:10px;padding:0.75rem 1rem;color:#f5efdd;font-size:0.92rem;line-height:1.6" placeholder="បញ្ចូលឈ្មោះរបស់អ្នក..." />
+              <input type="text" id="rsvp-name" required class="input" style="background:var(--night, #0e051c);border:1px solid rgba(217,177,90,0.35);border-radius:10px;padding:0.75rem 1rem;color:var(--cream, #f5efdd);font-size:0.92rem;line-height:1.6" placeholder="បញ្ចូលឈ្មោះរបស់អ្នក..." />
             </div>
             <div class="field" style="display:grid;gap:0.4rem">
               <label style="color:var(--foil-hi);font-size:0.85rem;font-weight:600;line-height:1.7">ការចូលរួម (Attendance)</label>
               <div class="pills" style="display:flex;flex-wrap:wrap;gap:0.65rem">
                 <label class="pill" style="cursor:pointer">
                   <input type="radio" name="rsvp_status" value="ATTENDING" checked />
-                  <span style="display:inline-block;padding:0.55rem 1rem;border-radius:999px;border:1px solid #d9b15a;background:#d9b15a;color:#120f0b;font-weight:bold;font-size:0.85rem;line-height:1.6" id="pill-yes">ចូលរួមដោយរីករាយ</span>
+                  <span style="display:inline-block;padding:0.55rem 1rem;border-radius:999px;border:1px solid var(--foil, #d9b15a);background:var(--foil, #d9b15a);color:var(--night, #0e051c);font-weight:bold;font-size:0.85rem;line-height:1.6" id="pill-yes">ចូលរួមដោយរីករាយ</span>
                 </label>
                 <label class="pill" style="cursor:pointer">
                   <input type="radio" name="rsvp_status" value="DECLINED" />
-                  <span style="display:inline-block;padding:0.55rem 1rem;border-radius:999px;border:1px solid #d9b15a66;color:#fbefc0;font-size:0.85rem;line-height:1.6" id="pill-no">សោកស្តាយ មិនបានចូលរួម</span>
+                  <span style="display:inline-block;padding:0.55rem 1rem;border-radius:999px;border:1px solid rgba(217,177,90,0.4);color:var(--foil-hi, #fbefc0);font-size:0.85rem;line-height:1.6" id="pill-no">សោកស្តាយ មិនបានចូលរួម</span>
                 </label>
               </div>
             </div>
             <div class="field" id="rsvp-pax-field" style="display:grid;gap:0.4rem">
               <label for="rsvp-count" style="color:var(--foil-hi);font-size:0.85rem;font-weight:600;line-height:1.7">ចំនួនអ្នកចូលរួម (Guests)</label>
-              <select id="rsvp-count" class="input" style="background:#1d2010;border:1px solid rgba(217,177,90,0.35);border-radius:10px;padding:0.75rem 1rem;color:#f5efdd;font-size:0.92rem;line-height:1.6">
+              <select id="rsvp-count" class="input" style="background:var(--night, #0e051c);border:1px solid rgba(217,177,90,0.35);border-radius:10px;padding:0.75rem 1rem;color:var(--cream, #f5efdd);font-size:0.92rem;line-height:1.6">
                 <option value="1">១ នាក់ (1 pax)</option>
                 <option value="2" selected>២ នាក់ (2 pax)</option>
                 <option value="3">៣ នាក់ (3 pax)</option>
@@ -1709,7 +1820,7 @@
             </div>
             <div class="field" style="display:grid;gap:0.4rem">
               <label for="rsvp-notes" style="color:var(--foil-hi);font-size:0.85rem;font-weight:600;line-height:1.7">កំណត់ចំណាំ (Notes)</label>
-              <textarea id="rsvp-notes" class="input" rows="2" style="background:#1d2010;border:1px solid rgba(217,177,90,0.35);border-radius:10px;padding:0.75rem 1rem;color:#f5efdd;font-size:0.92rem;line-height:1.7" placeholder="កំណត់ចំណាំ ឬចំណង់ចំណូលចិត្តម្ហូប..."></textarea>
+              <textarea id="rsvp-notes" class="input" rows="2" style="background:var(--night, #0e051c);border:1px solid rgba(217,177,90,0.35);border-radius:10px;padding:0.75rem 1rem;color:var(--cream, #f5efdd);font-size:0.92rem;line-height:1.7" placeholder="កំណត់ចំណាំ ឬចំណង់ចំណូលចិត្តម្ហូប..."></textarea>
             </div>
             <button type="submit" class="btn" style="width:100%;justify-content:center;margin-top:0.4rem;min-height:46px" id="rsvp-submit-btn">
               <span>បញ្ជាក់ការឆ្លើយតប (Confirm RSVP)</span>
@@ -1719,11 +1830,11 @@
         </div>
 
         <!-- Live Wishes -->
-        <div class="card" style="background:#2a2f16;border:1px solid rgba(217,177,90,0.4);border-radius:18px;padding:1.75rem;display:flex;flex-direction:column;box-shadow:0 15px 35px rgba(0,0,0,0.5)">
+        <div class="card" style="background:var(--paper, #280d4c);border:1px solid var(--foil, #d9b15a);border-radius:18px;padding:1.75rem;display:flex;flex-direction:column;box-shadow:0 15px 35px rgba(0,0,0,0.5)">
           <h3 class="display foil" style="font-size:1.35rem;margin-bottom:1rem">ពាក្យជូនពរ (Wishes)</h3>
           <form id="wish-form" style="display:grid;gap:0.9rem;margin-bottom:1.5rem">
-            <input type="text" id="wish-name" required class="input" style="background:#1d2010;border:1px solid rgba(217,177,90,0.35);border-radius:10px;padding:0.75rem 1rem;color:#f5efdd;font-size:0.92rem;line-height:1.6" placeholder="ឈ្មោះរបស់អ្នក..." />
-            <textarea id="wish-message" required class="input" rows="2" style="background:#1d2010;border:1px solid rgba(217,177,90,0.35);border-radius:10px;padding:0.75rem 1rem;color:#f5efdd;font-size:0.92rem;line-height:1.7" placeholder="សរសេរពាក្យជូនពរដល់គូស្វាមីភរិយា..."></textarea>
+            <input type="text" id="wish-name" required class="input" style="background:var(--night, #0e051c);border:1px solid rgba(217,177,90,0.35);border-radius:10px;padding:0.75rem 1rem;color:var(--cream, #f5efdd);font-size:0.92rem;line-height:1.6" placeholder="ឈ្មោះរបស់អ្នក..." />
+            <textarea id="wish-message" required class="input" rows="2" style="background:var(--night, #0e051c);border:1px solid rgba(217,177,90,0.35);border-radius:10px;padding:0.75rem 1rem;color:var(--cream, #f5efdd);font-size:0.92rem;line-height:1.7" placeholder="សរសេរពាក្យជូនពរដល់គូស្វាមីភរិយា..."></textarea>
             <button type="submit" class="btn" style="justify-content:center;min-height:46px" id="wish-submit-btn">
               <span>ផ្ញើពាក្យជូនពរ (Send Wish)</span>
             </button>
@@ -2116,7 +2227,7 @@
         if (typeof window.resolvePalette === 'function') {
           return window.resolvePalette(themeVal);
         }
-        if (!themeVal || themeVal === 'royal_khmer_purple') return THEME_PALETTES.royal_khmer_olive;
+        if (!themeVal) return THEME_PALETTES.royal_khmer_purple;
         try {
           if (typeof themeVal === 'string' && themeVal.startsWith('{')) {
             const parsed = JSON.parse(themeVal);
@@ -3545,10 +3656,10 @@
             const currentImg = lineMap.querySelector('img[data-custom-venue]');
             if (!currentImg || currentImg.getAttribute('src') !== venueUrl) {
               lineMap.innerHTML = `
-                <div class="custom-venue-photo-wrapper" style="position:relative;overflow:hidden;border-radius:14px;margin:0.5rem auto 0;box-shadow:0 8px 24px rgba(0,0,0,0.45);border:1.5px solid rgba(217,177,90,0.45);background:#120f0b;max-width:100%;">
+                <div class="custom-venue-photo-wrapper" style="position:relative;overflow:hidden;border-radius:14px;margin:0.5rem auto 0;box-shadow:0 8px 24px rgba(0,0,0,0.45);border:1.5px solid var(--foil, #d9b15a);background:var(--night, #0e051c);max-width:100%;">
                   <a href="${ev.googleMapsUrl || venueUrl}" target="_blank" rel="noopener" style="display:block;text-decoration:none;cursor:pointer;">
                     <img data-custom-venue="true" src="${venueUrl}" alt="Venue Location Map" loading="lazy" decoding="async" style="width:100%;height:auto;max-height:520px;object-fit:contain;display:block;margin:0 auto;transition:transform 0.3s ease;" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'" />
-                    <div style="position:absolute;bottom:10px;right:10px;background:rgba(29,32,16,0.9);border:1px solid rgba(217,177,90,0.55);border-radius:8px;padding:6px 12px;font-size:0.78rem;color:#fbefc0;display:flex;align-items:center;gap:6px;pointer-events:none;backdrop-filter:blur(6px);box-shadow:0 3px 10px rgba(0,0,0,0.45);">
+                    <div style="position:absolute;bottom:10px;right:10px;background:var(--bg, rgba(37,14,68,0.9));border:1px solid var(--foil, #d9b15a);border-radius:8px;padding:6px 12px;font-size:0.78rem;color:var(--foil-hi, #fbefc0);display:flex;align-items:center;gap:6px;pointer-events:none;backdrop-filter:blur(6px);box-shadow:0 3px 10px rgba(0,0,0,0.45);">
                       <svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:currentColor;"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>
                       <span style="font-family:var(--f-kh, sans-serif);font-weight:600;">ចុចដើម្បីបើកផែនទី</span>
                     </div>
@@ -3895,8 +4006,8 @@
           if (ev.story) {
             const storyCard = document.createElement('div');
             storyCard.setAttribute('data-story-card', 'true');
-            storyCard.style.cssText = "min-width:290px;max-width:540px;margin:2rem 1.2rem;padding:1.6rem 1.8rem;background:rgba(42,47,22,0.92);border:1.5px solid rgba(217,177,90,0.5);border-radius:20px;color:#f5efdd;font-size:0.95rem;line-height:1.9;text-align:center;box-shadow:0 15px 35px rgba(0,0,0,0.5);flex-shrink:0;";
-            storyCard.innerHTML = `<h3 style="font-family:var(--f-moul, serif);color:#fbefc0;font-size:1.15rem;margin:0 0 0.8rem;line-height:1.8">រឿងរ៉ាវស្នេហារបស់យើង</h3><p style="margin:0;white-space:pre-wrap">${decodeEntities(ev.story)}</p>`;
+            storyCard.style.cssText = "min-width:290px;max-width:540px;margin:2rem 1.2rem;padding:1.6rem 1.8rem;background:var(--paper, rgba(40,13,76,0.92));border:1.5px solid var(--foil, #d9b15a);border-radius:20px;color:var(--cream, #f5efdd);font-size:0.95rem;line-height:1.9;text-align:center;box-shadow:0 15px 35px rgba(0,0,0,0.5);flex-shrink:0;";
+            storyCard.innerHTML = `<h3 style="font-family:var(--f-moul, serif);color:var(--foil-hi, #fbefc0);font-size:1.15rem;margin:0 0 0.8rem;line-height:1.8">រឿងរ៉ាវស្នេហារបស់យើង</h3><p style="margin:0;white-space:pre-wrap">${decodeEntities(ev.story)}</p>`;
             storyTrack.appendChild(storyCard);
           }
 
@@ -3906,7 +4017,7 @@
             fig.className = 'shot';
             fig.style.cssText = '--ar:3/4;--h:58svh;min-width:260px;max-width:370px;flex-shrink:0;margin:0 1rem;align-self:center;';
             fig.innerHTML = `
-              <div class="shot__img" style="aspect-ratio:3/4;height:58svh;max-height:500px;min-height:320px;border-radius:18px;overflow:hidden;border:1.5px solid rgba(217,177,90,0.65);box-shadow:0 16px 40px rgba(0,0,0,0.55);background:#1d2010;">
+              <div class="shot__img" style="aspect-ratio:3/4;height:58svh;max-height:500px;min-height:320px;border-radius:18px;overflow:hidden;border:1.5px solid var(--foil, #d9b15a);box-shadow:0 16px 40px rgba(0,0,0,0.55);background:var(--night, #0e051c);">
                 <img src="${appendW(item.url, 640)}" alt="${rawCaption || 'Wedding Story Photo'}" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover;object-position:center;border-radius:16px" onerror="var f=this.closest('figure');if(f)f.style.display='none';" />
               </div>
               ${rawCaption ? `<figcaption class="shot__cap">${rawCaption}</figcaption>` : ''}
@@ -3934,22 +4045,22 @@
             const copyText = [bankName, accNum, accName].filter(Boolean).join(' - ') || accNum;
 
             giftCards.innerHTML = `
-              <div style="background:linear-gradient(160deg,#3a4120,#2a2f16);border:1.5px solid rgba(217,177,90,0.55);border-radius:22px;padding:2rem 1.5rem;max-width:480px;margin:1.5rem auto;text-align:center;box-shadow:0 18px 40px rgba(0,0,0,0.5)">
-                <div style="width:54px;height:54px;margin:0 auto 1rem;background:rgba(217,177,90,0.16);border-radius:50%;display:flex;align-items:center;justify-content:center;color:#d9b15a;font-size:1.6rem">🎁</div>
-                <h4 style="font-family:var(--f-moul);color:#fbefc0;font-size:1.15rem;margin:0 0 0.5rem;line-height:1.8">ចំណងដៃអាពាហ៍ពិពាហ៍ (Wedding Gift)</h4>
-                <p style="color:#d9d2bb;font-size:0.84rem;margin:0 0 1.2rem;line-height:1.75">សូមថ្លែងអំណរគុណយ៉ាងជ្រាលជ្រៅចំពោះទឹកចិត្តដ៏ថ្លៃថ្លា</p>
+              <div style="background:linear-gradient(160deg,var(--olive-800,#431475),var(--bg,#250e44));border:1.5px solid var(--foil,#d9b15a);border-radius:22px;padding:2rem 1.5rem;max-width:480px;margin:1.5rem auto;text-align:center;box-shadow:0 18px 40px rgba(0,0,0,0.5)">
+                <div style="width:54px;height:54px;margin:0 auto 1rem;background:rgba(217,177,90,0.16);border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--foil,#d9b15a);font-size:1.6rem">🎁</div>
+                <h4 style="font-family:var(--f-moul);color:var(--foil-hi,#fbefc0);font-size:1.15rem;margin:0 0 0.5rem;line-height:1.8">ចំណងដៃអាពាហ៍ពិពាហ៍ (Wedding Gift)</h4>
+                <p style="color:var(--cream-dim,#d9d2bb);font-size:0.84rem;margin:0 0 1.2rem;line-height:1.75">សូមថ្លែងអំណរគុណយ៉ាងជ្រាលជ្រៅចំពោះទឹកចិត្តដ៏ថ្លៃថ្លា</p>
                 
                 ${qrImg ? `
-                  <div style="margin: 0 auto 1.2rem; max-width: 240px; background: #ffffff; padding: 0.85rem; border-radius: 18px; border: 2px solid #d9b15a; box-shadow: 0 10px 25px rgba(0,0,0,0.45)">
+                  <div style="margin: 0 auto 1.2rem; max-width: 240px; background: #ffffff; padding: 0.85rem; border-radius: 18px; border: 2px solid var(--foil, #d9b15a); box-shadow: 0 10px 25px rgba(0,0,0,0.45)">
                     <img src="${qrImg}" alt="KHQR Code" style="width: 100%; height: auto; display: block; border-radius: 10px;" />
-                    <span style="display:block;margin-top:0.4rem;font-size:0.75rem;font-weight:bold;color:#1d2010;letter-spacing:0.5px">SCAN TO SEND GIFT / KHQR</span>
+                    <span style="display:block;margin-top:0.4rem;font-size:0.75rem;font-weight:bold;color:#111111;letter-spacing:0.5px">SCAN TO SEND GIFT / KHQR</span>
                   </div>
                 ` : ''}
 
-                <div style="padding:1rem;background:#1d2010;border:1px dashed rgba(217,177,90,0.55);border-radius:14px;margin:0.8rem 0">
+                <div style="padding:1rem;background:var(--night,#0e051c);border:1px dashed var(--foil,#d9b15a);border-radius:14px;margin:0.8rem 0">
                   ${bankName ? `<div style="color:var(--foil-hi);font-family:var(--f-moul);font-size:0.95rem;margin-bottom:0.3rem;line-height:1.7">${bankName}</div>` : ''}
-                  <div style="color:#d9b15a;font-weight:bold;font-size:1.15rem;letter-spacing:1px;font-family:monospace;margin:0.2rem 0">${accNum}</div>
-                  ${accName ? `<div style="color:#f5efdd;font-size:0.88rem;font-weight:600;margin-top:0.3rem">${accName}</div>` : ''}
+                  <div style="color:var(--foil,#d9b15a);font-weight:bold;font-size:1.15rem;letter-spacing:1px;font-family:monospace;margin:0.2rem 0">${accNum}</div>
+                  ${accName ? `<div style="color:var(--cream,#f5efdd);font-size:0.88rem;font-weight:600;margin-top:0.3rem">${accName}</div>` : ''}
                 </div>
                 <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:0.6rem;margin-top:0.8rem">
                   <button type="button" class="btn" style="padding:0.65rem 1.4rem;min-height:44px;font-size:0.86rem" id="copy-bank-btn">
@@ -4121,15 +4232,15 @@
 
           galleryPhotos.forEach((item, idx) => {
             const card = document.createElement('div');
-            card.style.cssText = 'position:relative;border-radius:18px;overflow:hidden;border:1.5px solid rgba(217,177,90,0.38);background:#1d2010;aspect-ratio:3/4;cursor:pointer;box-shadow:0 12px 30px rgba(0,0,0,0.45);transition:all 0.3s ease;';
+            card.style.cssText = 'position:relative;border-radius:18px;overflow:hidden;border:1.5px solid var(--foil, #d9b15a);background:var(--night, #0e051c);aspect-ratio:3/4;cursor:pointer;box-shadow:0 12px 30px rgba(0,0,0,0.45);transition:all 0.3s ease;';
             card.onmouseenter = () => {
               card.style.transform = 'translateY(-6px) scale(1.02)';
-              card.style.borderColor = '#d9b15a';
+              card.style.borderColor = 'var(--foil-hi, #fbefc0)';
               card.style.boxShadow = '0 18px 40px rgba(0,0,0,0.55)';
             };
             card.onmouseleave = () => {
               card.style.transform = 'none';
-              card.style.borderColor = 'rgba(217,177,90,0.38)';
+              card.style.borderColor = 'var(--foil, #d9b15a)';
               card.style.boxShadow = '0 12px 30px rgba(0,0,0,0.45)';
             };
 
@@ -4228,12 +4339,12 @@
           const list = document.getElementById('wishes-list');
           if (list && data.wishes) {
             list.innerHTML = data.wishes.map(w => `
-              <div style="background:#1d2010;border:1px solid rgba(217,177,90,0.3);border-radius:12px;padding:0.75rem 1rem">
+              <div style="background:var(--night,#0e051c);border:1px solid rgba(217,177,90,0.3);border-radius:12px;padding:0.75rem 1rem">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.25rem">
                   <span style="color:var(--foil-hi);font-family:var(--f-moul);font-size:0.85rem;line-height:1.6">${w.senderName}</span>
-                  <span style="color:#d9d2bb;opacity:0.7;font-size:0.75rem">${new Date(w.createdAt).toLocaleDateString()}</span>
+                  <span style="color:var(--cream-dim,#d9d2bb);opacity:0.7;font-size:0.75rem">${new Date(w.createdAt).toLocaleDateString()}</span>
                 </div>
-                <p style="margin:0;color:#f5efdd;font-size:0.88rem;line-height:1.75">${w.message}</p>
+                <p style="margin:0;color:var(--cream,#f5efdd);font-size:0.88rem;line-height:1.75">${w.message}</p>
               </div>
             `).join('');
           }

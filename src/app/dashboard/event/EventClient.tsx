@@ -124,6 +124,16 @@ export const THEME_PRESETS: ThemePreset[] = [
     card: "#081324",
   },
   {
+    id: "royal_khmer_olive",
+    nameKm: "បៃតងអូលីវ & ទឹកមាស (Raksmey Reference)",
+    nameEn: "Royal Olive & Gold",
+    primary: "#2a2f16",
+    accent: "#d9b15a",
+    envelope: "#687437",
+    lining: "#3a4120",
+    card: "#4a432a",
+  },
+  {
     id: "classic_ivory",
     nameKm: "ភ្លុកដំរីបុរាណ & ទឹកមាស",
     nameEn: "Classic Ivory & Gold",
@@ -216,6 +226,16 @@ export const TEMPLATE_DESIGNS: TemplateDesign[] = [
     previewBg: "#2e0813",
     previewAccent: "#e5a93c",
     features: ["ក្រហមត្បូងទទឹមឆើតឆាយ", "ក្បាច់មាសរាជវាំងរំលេច", "ភាពថ្លៃថ្នូរឧត្តម"],
+  },
+  {
+    id: "olive-heritage",
+    nameKm: "អភិជនបៃតងអូលីវ & ទឹកមាស (Olive Heritage)",
+    nameEn: "Royal Olive Heritage",
+    descKm: "ស្រោមសំបុត្របៃតងអូលីវក្រដាសធម្មជាតិ ក្បាច់ឆ្លាក់ជ្រៅ និងអក្សរឆ្លាក់ទឹកមាសបែបអភិជនខ្មែរ",
+    badge: "🌿 ថ្មី · Olive Heritage",
+    previewBg: "#2a2f16",
+    previewAccent: "#d9b15a",
+    features: ["ស្រោមបៃតងអូលីវ #687437", "ក្បាច់ឆ្លាក់ស្រមោល #5e6a2f", "កាតក្រដាសបុរាណទឹកមាស"],
   },
   {
     id: "glass-crystal",
@@ -1189,6 +1209,18 @@ export default function EventClient({ initialEvent, initialMedia, initialGuests 
         frameStyle: "ornate-kbach",
         animationStyle: "royal-fireworks",
         preset: "ruby_red",
+      };
+    } else if (styleId === "olive-heritage") {
+      newPalette = {
+        primary: "#2a2f16",
+        accent: "#d9b15a",
+        envelope: "#687437",
+        lining: "#3a4120",
+        card: "#4a432a",
+        sealStyle: "crown",
+        frameStyle: "ornate-kbach",
+        animationStyle: "golden-stardust",
+        preset: "royal_khmer_olive",
       };
     } else if (styleId === "glass-crystal") {
       newPalette = {
