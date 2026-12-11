@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { checkRateLimit, sanitizeString } from "@/lib/security";
 import { sendTelegramNotification } from "@/lib/telegram";
+import { PUBLIC_RSVP_MAX_GUESTS, validateAttendeesCount } from "@/lib/rsvp-validation";
 
 export async function POST(req: NextRequest) {
   try {
@@ -31,39 +32,78 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const normalizedCode = typeof invitationCode === "string" ? invitationCode.trim() : "";
+    const normalizedSlug = typeof eventSlug === "string" ? eventSlug.trim() : "";
+    const normalizedGuestName = typeof guestName === "string" ? guestName.trim() : "";
+
     let guest = null;
-    if (invitationCode) {
-      guest = await prisma.guest.findUnique({
-        where: { invitationCode },
+    if (normalizedCode) {
+      const foundGuest = await prisma.guest.findUnique({
+        where: { invitationCode: normalizedCode },
+        include: {
+          event: {
+            select: { id: true, slug: true, isPublished: true },
+          },
+        },
       });
+      if (!foundGuest) {
+        return NextResponse.json(
+          { error: "Valid invitation code is required." },
+          { status: 404 }
+        );
+      }
+      if (normalizedSlug && foundGuest.event?.slug !== normalizedSlug) {
+        return NextResponse.json(
+          { error: "Invitation code does not belong to this event." },
+          { status: 404 }
+        );
+      }
+      guest = foundGuest;
     }
 
-    if (!guest && guestName) {
-      let event = null;
-      if (eventSlug) {
-        event = await prisma.event.findUnique({
-          where: { slug: eventSlug },
-        });
+    if (!guest && normalizedGuestName) {
+      if (!normalizedSlug) {
+        return NextResponse.json(
+          { error: "Event identifier is required for RSVP." },
+          { status: 400 }
+        );
       }
-      if (!event) {
-        event = await prisma.event.findFirst({
-          orderBy: { updatedAt: "desc" },
-        });
-      }
+
+      const event = await prisma.event.findUnique({
+        where: { slug: normalizedSlug },
+      });
+
       if (!event) {
         return NextResponse.json({ error: "Event not found." }, { status: 404 });
       }
+
+      if (!event.isPublished) {
+        return NextResponse.json(
+          { error: "Public RSVP is not available for this event." },
+          { status: 403 }
+        );
+      }
+
+      const publicCountCheck = validateAttendeesCount(
+        rsvpStatus,
+        attendeesCount,
+        PUBLIC_RSVP_MAX_GUESTS
+      );
+      if (!publicCountCheck.ok) {
+        return NextResponse.json({ error: publicCountCheck.error }, { status: 400 });
+      }
+
       const randomSuffix = Math.random().toString(36).substring(2, 7);
       const code = `guest-${randomSuffix}`;
       guest = await prisma.guest.create({
         data: {
           eventId: event.id,
-          name: sanitizeString(guestName),
+          name: sanitizeString(normalizedGuestName),
           invitationCode: code,
           category: "General",
-          maxGuests: 4,
+          maxGuests: PUBLIC_RSVP_MAX_GUESTS,
           rsvpStatus,
-          attendeesCount: rsvpStatus === "ATTENDING" ? Math.min(Math.max(1, Number(attendeesCount) || 1), 4) : 0,
+          attendeesCount: publicCountCheck.count,
           notes: sanitizeString(notes || ""),
           dietaryRestrictions: sanitizeString(dietaryRestrictions || ""),
           isOpened: true,
@@ -83,7 +123,10 @@ export async function POST(req: NextRequest) {
         success: true,
         message: rsvpStatus === "ATTENDING" ? "Thank you! Your RSVP is confirmed." : "Thank you for letting us know.",
         guest: {
+          id: guest.id,
           name: guest.name,
+          invitationCode: guest.invitationCode,
+          maxGuests: guest.maxGuests,
           rsvpStatus: guest.rsvpStatus,
           attendeesCount: guest.attendeesCount,
           dietaryRestrictions: guest.dietaryRestrictions,
@@ -98,15 +141,21 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const count = rsvpStatus === "ATTENDING" ? Math.min(Math.max(1, Number(attendeesCount) || 1), guest.maxGuests) : 0;
+    const countCheck = validateAttendeesCount(rsvpStatus, attendeesCount, guest.maxGuests);
+    if (!countCheck.ok) {
+      return NextResponse.json({ error: countCheck.error }, { status: 400 });
+    }
 
     const updated = await prisma.guest.update({
       where: { id: guest.id },
       data: {
         rsvpStatus,
-        attendeesCount: count,
-        dietaryRestrictions: sanitizeString(dietaryRestrictions || ""),
-        notes: sanitizeString(notes || ""),
+        attendeesCount: countCheck.count,
+        dietaryRestrictions:
+          dietaryRestrictions !== undefined
+            ? sanitizeString(dietaryRestrictions || "")
+            : guest.dietaryRestrictions,
+        notes: notes !== undefined ? sanitizeString(notes || "") : guest.notes,
         isOpened: true,
         openedAt: guest.openedAt || new Date(),
         viewsCount: { increment: 1 },
@@ -124,7 +173,10 @@ export async function POST(req: NextRequest) {
       success: true,
       message: rsvpStatus === "ATTENDING" ? "Thank you! Your RSVP is confirmed." : "Thank you for letting us know.",
       guest: {
+        id: updated.id,
         name: updated.name,
+        invitationCode: updated.invitationCode,
+        maxGuests: updated.maxGuests,
         rsvpStatus: updated.rsvpStatus,
         attendeesCount: updated.attendeesCount,
         dietaryRestrictions: updated.dietaryRestrictions,

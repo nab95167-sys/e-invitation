@@ -356,6 +356,10 @@ export async function GET(
         </a>
       </div>`;
       html = html.replace(
+        '<figure class="paper venue__card" id="venue-card" style="display:none">',
+        () => '<figure class="paper venue__card" id="venue-card">'
+      );
+      html = html.replace(
         '<div id="line-map"></div>',
         () => `<div id="line-map">${venueMapHtml}</div>`
       );

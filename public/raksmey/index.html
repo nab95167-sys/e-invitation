@@ -53,7 +53,7 @@
             .catch(function() { return null; });
         }
         var pathParts = window.location.pathname.split('/').filter(Boolean);
-        var currentSlug = window.__SSR_SLUG__ || ((pathParts[0] === 'invite' && pathParts[1]) ? pathParts[1] : '');
+        var currentSlug = window.__SSR_SLUG__ || p.get('slug') || ((pathParts[0] === 'invite' && pathParts[1]) ? pathParts[1] : '');
         window.__eventSlug = currentSlug || window.__eventSlug || '';
 
         if (window.__SSR_EVENT__) {
@@ -1080,7 +1080,8 @@
       }
     })();
   </script>
-  <script type="module" crossorigin src="/assets/main-DM3xDQch.js?v=20261210"></script>
+  <script src="/assets/calendar-time.js?v=20261211"></script>
+  <script type="module" crossorigin src="/assets/main-DM3xDQch.js?v=20261211"></script>
   <link rel="stylesheet" crossorigin href="/assets/i18n-DctJJAsA.css">
   <style id="royal-invitation-core">
     /* Luxury Royal Footer & Finale Enhancements - Permanent Structure */
@@ -1459,6 +1460,107 @@
       z-index: 2 !important;
       background: radial-gradient(88% 68% at 50% 44%, rgba(14, 12, 8, 0.5) 0%, rgba(14, 12, 8, 0.78) 68%, rgba(12, 10, 7, 0.92) 100%), linear-gradient(180deg, rgba(14, 12, 8, 0.62) 0%, rgba(14, 12, 8, 0.25) 42%, rgba(12, 10, 7, 0.86) 100%) !important;
     }
+
+    /* Mobile safety, venue map hygiene, shortcuts & readable schedule */
+    html, body {
+      max-width: 100%;
+      overflow-x: clip;
+    }
+    svg.linemap {
+      display: none !important;
+    }
+    .rsvp-pill {
+      display: inline-flex !important;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.28rem !important;
+      border-radius: 999px !important;
+      max-width: calc(100vw - 1.5rem);
+      box-sizing: border-box;
+    }
+    .rsvp-pill__btn {
+      display: inline-flex !important;
+      align-items: center;
+      justify-content: center;
+      min-height: 40px !important;
+      padding: 0.45rem 0.9rem !important;
+      font-size: 0.82rem !important;
+      line-height: 1.5 !important;
+      white-space: nowrap;
+      border-radius: 999px !important;
+      background: transparent !important;
+      border-color: rgba(217, 177, 90, 0.35) !important;
+      color: var(--foil-hi, #fbefc0) !important;
+      text-decoration: none;
+    }
+    .rsvp-pill__btn--primary {
+      background: var(--foil, #d9b15a) !important;
+      border-color: var(--foil, #d9b15a) !important;
+      color: var(--night, #0e051c) !important;
+      font-weight: 700 !important;
+    }
+    .cover__time {
+      margin-top: 0.35rem;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--foil-hi, #fbefc0);
+      line-height: 1.75;
+    }
+    .cover__shortcuts {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.55rem;
+      margin-top: 0.85rem;
+      max-width: 100%;
+    }
+    .cover__shortcut {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.35rem;
+      min-height: 42px;
+      padding: 0.48rem 1rem;
+      border-radius: 999px;
+      border: 1px solid rgba(217, 177, 90, 0.6);
+      background: rgba(14, 5, 28, 0.62);
+      color: var(--foil-hi, #fbefc0);
+      font-size: 0.84rem;
+      line-height: 1.6;
+      text-decoration: none;
+      backdrop-filter: blur(8px);
+    }
+    .cover__shortcut--rsvp {
+      background: rgba(217, 177, 90, 0.22);
+      border-color: var(--foil, #d9b15a);
+      font-weight: 600;
+    }
+    .cover__venue,
+    .venue__name,
+    .venue__meta,
+    .venue__when,
+    .count__date,
+    .paper__when {
+      line-height: 1.8 !important;
+      overflow-wrap: anywhere;
+    }
+    .venue__when {
+      font-size: 1rem;
+      gap: 0.3rem;
+    }
+    @media (max-width: 420px) {
+      .rsvp .card {
+        padding: 1.25rem 1rem !important;
+      }
+      .venue__actions .btn {
+        width: 100%;
+        justify-content: center;
+      }
+      .pill span {
+        font-size: 0.8rem !important;
+        padding: 0.5rem 0.85rem !important;
+      }
+    }
   </style>
   <script>
     // Safeguard audio volume property against negative floating point values
@@ -1539,7 +1641,10 @@
     </div>
   </header>
   <div class="vine-progress" aria-hidden="true"><span></span><b></b></div>
-  <a class="btn rsvp-pill" href="#venue" data-t="location"></a>
+  <div class="rsvp-pill" role="navigation" aria-label="Quick shortcuts">
+    <a class="btn rsvp-pill__btn" id="pill-shortcut-venue" href="#venue"><span data-t="location"></span></a>
+    <a class="btn rsvp-pill__btn rsvp-pill__btn--primary" id="pill-shortcut-rsvp" href="#rsvp"><span data-t="rsvp"></span></a>
+  </div>
 
   <main id="main">
     <!-- 1 · COVER / HERO (ធៀបការ over the photo) -->
@@ -1573,7 +1678,12 @@
           <div class="chip-d"><small data-t="yearLabel"></small><b data-date="year"></b></div>
         </div>
         <div class="cover__lunar" data-date="lunar"></div>
+        <div class="cover__time" data-date="time"></div>
         <div class="cover__venue"><span data-venue="name"></span> · <span data-venue="address"></span></div>
+        <div class="cover__shortcuts">
+          <a class="cover__shortcut" id="hero-shortcut-venue" href="#venue"><span data-t="location"></span></a>
+          <a class="cover__shortcut cover__shortcut--rsvp" id="hero-shortcut-rsvp" href="#rsvp"><span data-t="rsvp"></span></a>
+        </div>
         <a class="cover__cue" href="#words"><span data-t="scrollOpen"></span><i></i></a>
       </div>
     </section>
@@ -1705,7 +1815,7 @@
         <div data-date="time"></div>
         <div class="tbc" data-tbc data-t="dateTbc"></div>
       </div>
-      <figure class="paper venue__card" id="venue-card">
+      <figure class="paper venue__card" id="venue-card" style="display:none">
         <figcaption class="caps" data-t="mapKicker"></figcaption>
         <div id="line-map"></div>
       </figure>
@@ -1747,7 +1857,9 @@
       <div class="venue__actions">
         <a class="btn" id="map-link" target="_blank" rel="noopener"><span data-t="openMap"></span></a>
         <button class="btn" id="ics-btn" type="button"><span data-t="addCalendar"></span></button>
+        <a class="btn" id="venue-rsvp-shortcut" href="#rsvp"><span data-t="rsvp"></span></a>
       </div>
+      <div id="calendar-msg" role="status" aria-live="polite" style="display:none;margin:0.85rem auto 0;max-width:480px;font-size:0.86rem;line-height:1.75;color:#fbefc0;text-align:center;"></div>
 
       <!-- 5d. Custom Dress Code & Attire Color Palette -->
       <div id="dresscode-block" style="display:none;margin:2.5rem auto 1rem;max-width:480px;text-align:center;">
@@ -1783,21 +1895,21 @@
     <!-- 10b · RSVP & WISHES -->
     <section class="chapter rsvp" id="rsvp" style="padding-top:2.5rem;padding-bottom:3rem">
       <div class="chapter__head">
-        <span class="kicker" style="color:var(--foil)">RSVP &amp; ពាក្យជូនពរ</span>
-        <h2 class="display foil" style="margin-bottom:0.5rem">ឆ្លើយតបការចូលរួម និងជូនពរ</h2>
+        <span class="kicker" id="rsvp-section-kicker" style="color:var(--foil)">RSVP &amp; ពាក្យជូនពរ</span>
+        <h2 class="display foil" id="rsvp-section-title" style="margin-bottom:0.5rem">ឆ្លើយតបការចូលរួម និងជូនពរ</h2>
         <div data-orn="divider"></div>
       </div>
       <div class="rsvp__grid" style="max-width:1100px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:2rem">
         <!-- RSVP Form -->
         <div class="card" style="background:var(--paper, #280d4c);border:1px solid var(--foil, #d9b15a);border-radius:18px;padding:1.75rem;box-shadow:0 15px 35px rgba(0,0,0,0.5)">
-          <h3 class="display foil" style="font-size:1.35rem;margin-bottom:1rem">ការឆ្លើយតប (RSVP)</h3>
+          <h3 class="display foil" id="rsvp-card-title" style="font-size:1.35rem;margin-bottom:1rem">ការឆ្លើយតប (RSVP)</h3>
           <form id="rsvp-form" style="display:grid;gap:1.1rem">
             <div class="field" style="display:grid;gap:0.4rem">
-              <label for="rsvp-name" style="color:var(--foil-hi);font-size:0.85rem;font-weight:600;line-height:1.7">ឈ្មោះភ្ញៀវកិត្តិយស (Your Name)</label>
+              <label for="rsvp-name" id="rsvp-name-label" style="color:var(--foil-hi);font-size:0.85rem;font-weight:600;line-height:1.7">ឈ្មោះភ្ញៀវកិត្តិយស</label>
               <input type="text" id="rsvp-name" required class="input" style="background:var(--night, #0e051c);border:1px solid rgba(217,177,90,0.35);border-radius:10px;padding:0.75rem 1rem;color:var(--cream, #f5efdd);font-size:0.92rem;line-height:1.6" placeholder="បញ្ចូលឈ្មោះរបស់អ្នក..." />
             </div>
             <div class="field" style="display:grid;gap:0.4rem">
-              <label style="color:var(--foil-hi);font-size:0.85rem;font-weight:600;line-height:1.7">ការចូលរួម (Attendance)</label>
+              <label id="rsvp-attendance-label" style="color:var(--foil-hi);font-size:0.85rem;font-weight:600;line-height:1.7">ការចូលរួម</label>
               <div class="pills" style="display:flex;flex-wrap:wrap;gap:0.65rem">
                 <label class="pill" style="cursor:pointer">
                   <input type="radio" name="rsvp_status" value="ATTENDING" checked />
@@ -1810,35 +1922,41 @@
               </div>
             </div>
             <div class="field" id="rsvp-pax-field" style="display:grid;gap:0.4rem">
-              <label for="rsvp-count" style="color:var(--foil-hi);font-size:0.85rem;font-weight:600;line-height:1.7">ចំនួនអ្នកចូលរួម (Guests)</label>
+              <label for="rsvp-count" id="rsvp-count-label" style="color:var(--foil-hi);font-size:0.85rem;font-weight:600;line-height:1.7">ចំនួនអ្នកចូលរួម</label>
               <select id="rsvp-count" class="input" style="background:var(--night, #0e051c);border:1px solid rgba(217,177,90,0.35);border-radius:10px;padding:0.75rem 1rem;color:var(--cream, #f5efdd);font-size:0.92rem;line-height:1.6">
-                <option value="1">១ នាក់ (1 pax)</option>
-                <option value="2" selected>២ នាក់ (2 pax)</option>
-                <option value="3">៣ នាក់ (3 pax)</option>
-                <option value="4">៤ នាក់ (4 pax)</option>
+                <option value="1">១ នាក់</option>
+                <option value="2">២ នាក់</option>
+                <option value="3">៣ នាក់</option>
+                <option value="4">៤ នាក់</option>
               </select>
             </div>
             <div class="field" style="display:grid;gap:0.4rem">
-              <label for="rsvp-notes" style="color:var(--foil-hi);font-size:0.85rem;font-weight:600;line-height:1.7">កំណត់ចំណាំ (Notes)</label>
+              <label for="rsvp-notes" id="rsvp-notes-label" style="color:var(--foil-hi);font-size:0.85rem;font-weight:600;line-height:1.7">កំណត់ចំណាំ</label>
               <textarea id="rsvp-notes" class="input" rows="2" style="background:var(--night, #0e051c);border:1px solid rgba(217,177,90,0.35);border-radius:10px;padding:0.75rem 1rem;color:var(--cream, #f5efdd);font-size:0.92rem;line-height:1.7" placeholder="កំណត់ចំណាំ ឬចំណង់ចំណូលចិត្តម្ហូប..."></textarea>
             </div>
             <button type="submit" class="btn" style="width:100%;justify-content:center;margin-top:0.4rem;min-height:46px" id="rsvp-submit-btn">
-              <span>បញ្ជាក់ការឆ្លើយតប (Confirm RSVP)</span>
+              <span id="rsvp-submit-label">បញ្ជាក់ការឆ្លើយតប</span>
             </button>
-            <div id="rsvp-msg" style="text-align:center;font-size:0.85rem;color:#4ade80;display:none;margin-top:0.4rem;font-weight:bold"></div>
+            <div id="rsvp-msg" role="status" aria-live="polite" style="text-align:center;font-size:0.86rem;line-height:1.7;color:#4ade80;display:none;margin-top:0.4rem;font-weight:bold"></div>
           </form>
         </div>
 
         <!-- Live Wishes -->
         <div class="card" style="background:var(--paper, #280d4c);border:1px solid var(--foil, #d9b15a);border-radius:18px;padding:1.75rem;display:flex;flex-direction:column;box-shadow:0 15px 35px rgba(0,0,0,0.5)">
-          <h3 class="display foil" style="font-size:1.35rem;margin-bottom:1rem">ពាក្យជូនពរ (Wishes)</h3>
+          <h3 class="display foil" id="wish-card-title" style="font-size:1.35rem;margin-bottom:1rem">ពាក្យជូនពរ</h3>
           <form id="wish-form" style="display:grid;gap:0.9rem;margin-bottom:1.5rem">
-            <input type="text" id="wish-name" required class="input" style="background:var(--night, #0e051c);border:1px solid rgba(217,177,90,0.35);border-radius:10px;padding:0.75rem 1rem;color:var(--cream, #f5efdd);font-size:0.92rem;line-height:1.6" placeholder="ឈ្មោះរបស់អ្នក..." />
-            <textarea id="wish-message" required class="input" rows="2" style="background:var(--night, #0e051c);border:1px solid rgba(217,177,90,0.35);border-radius:10px;padding:0.75rem 1rem;color:var(--cream, #f5efdd);font-size:0.92rem;line-height:1.7" placeholder="សរសេរពាក្យជូនពរដល់គូស្វាមីភរិយា..."></textarea>
+            <div class="field" style="display:grid;gap:0.4rem">
+              <label for="wish-name" id="wish-name-label" style="color:var(--foil-hi);font-size:0.85rem;font-weight:600;line-height:1.7">ឈ្មោះរបស់អ្នក</label>
+              <input type="text" id="wish-name" required class="input" style="background:var(--night, #0e051c);border:1px solid rgba(217,177,90,0.35);border-radius:10px;padding:0.75rem 1rem;color:var(--cream, #f5efdd);font-size:0.92rem;line-height:1.6" placeholder="បញ្ចូលឈ្មោះរបស់អ្នក..." />
+            </div>
+            <div class="field" style="display:grid;gap:0.4rem">
+              <label for="wish-message" id="wish-message-label" style="color:var(--foil-hi);font-size:0.85rem;font-weight:600;line-height:1.7">ពាក្យជូនពរ</label>
+              <textarea id="wish-message" required class="input" rows="2" style="background:var(--night, #0e051c);border:1px solid rgba(217,177,90,0.35);border-radius:10px;padding:0.75rem 1rem;color:var(--cream, #f5efdd);font-size:0.92rem;line-height:1.7" placeholder="សរសេរពាក្យជូនពរដល់គូស្វាមីភរិយា..."></textarea>
+            </div>
             <button type="submit" class="btn" style="justify-content:center;min-height:46px" id="wish-submit-btn">
-              <span>ផ្ញើពាក្យជូនពរ (Send Wish)</span>
+              <span id="wish-submit-label">ផ្ញើពាក្យជូនពរ</span>
             </button>
-            <div id="wish-msg" style="text-align:center;font-size:0.85rem;color:#4ade80;display:none;font-weight:bold"></div>
+            <div id="wish-msg" role="status" aria-live="polite" style="text-align:center;font-size:0.86rem;line-height:1.7;color:#4ade80;display:none;font-weight:bold"></div>
           </form>
           <div class="wishes__list" id="wishes-list" style="max-height:260px;overflow-y:auto;display:grid;gap:0.75rem;padding-right:0.4rem">
           </div>
@@ -1971,7 +2089,7 @@
   <script>
     (function() {
       const params = new URLSearchParams(window.location.search);
-      const code = params.get('code');
+      let invitationCode = params.get('code') || (window.__SSR_GUEST__ && window.__SSR_GUEST__.invitationCode) || '';
       const guestParam = params.get('to') || params.get('guest');
 
       function decodeEntities(str) {
@@ -1992,20 +2110,140 @@
         return txt;
       }
 
+      function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, (ch) => ({
+          '&': '&amp;',
+          '<': '&lt;',
+          '>': '&gt;',
+          '"': '&quot;',
+          "'": '&#39;',
+        }[ch]));
+      }
+
+      function getCurrentLangIsEn() {
+        return document.body.getAttribute('data-lang') === 'en';
+      }
+
       // 1. Resolve VIP Guest Personalization
       const ssrG = window.__SSR_GUEST__ || null;
       let activeGuestInfo = {
         name: decodeEntities(guestParam || (ssrG && ssrG.name) || window.__initialGuestName || ''),
         category: decodeEntities((ssrG && ssrG.category) || window.__SSR_GUEST_CATEGORY__ || 'VIP GUEST'),
         tableNumber: decodeEntities((ssrG && ssrG.tableNumber) || window.__SSR_GUEST_TABLE__ || ''),
-        maxGuests: (ssrG && ssrG.maxGuests) ? ssrG.maxGuests : 2,
-        attendeesCount: (ssrG && ssrG.attendeesCount) ? ssrG.attendeesCount : 2
+        maxGuests: (ssrG && ssrG.maxGuests) ? Number(ssrG.maxGuests) : (invitationCode ? 2 : 4),
+        attendeesCount: (ssrG && ssrG.attendeesCount !== undefined) ? Number(ssrG.attendeesCount) : 1,
+        rsvpStatus: (ssrG && ssrG.rsvpStatus) ? String(ssrG.rsvpStatus) : 'PENDING',
+        notes: decodeEntities((ssrG && ssrG.notes) || ''),
+      };
+
+      const syncRsvpCountDropdown = () => {
+        const countSelect = document.getElementById('rsvp-count');
+        if (!countSelect) return;
+        const isEn = getCurrentLangIsEn();
+        const maxPax = Math.max(1, Number(activeGuestInfo.maxGuests) || (invitationCode ? 2 : 4));
+        const prevSelected = countSelect.value;
+
+        countSelect.innerHTML = '';
+        for (let i = 1; i <= maxPax; i++) {
+          const opt = document.createElement('option');
+          opt.value = String(i);
+          opt.textContent = isEn
+            ? `${i} ${i === 1 ? 'guest' : 'guests'}`
+            : `${toKmNum(i)} នាក់`;
+          countSelect.appendChild(opt);
+        }
+
+        const preferred =
+          activeGuestInfo.attendeesCount >= 1 && activeGuestInfo.attendeesCount <= maxPax
+            ? String(activeGuestInfo.attendeesCount)
+            : (Number(prevSelected) >= 1 && Number(prevSelected) <= maxPax ? prevSelected : '1');
+        countSelect.value = preferred;
+      };
+
+      const syncRsvpStatusRadios = (statusVal) => {
+        const pillYes = document.getElementById('pill-yes');
+        const pillNo = document.getElementById('pill-no');
+        const paxField = document.getElementById('rsvp-pax-field');
+        const targetVal = statusVal === 'DECLINED' ? 'DECLINED' : 'ATTENDING';
+        const radio = document.querySelector(`input[name="rsvp_status"][value="${targetVal}"]`);
+        if (radio) radio.checked = true;
+
+        if (targetVal === 'ATTENDING') {
+          if (pillYes) {
+            pillYes.style.background = 'var(--foil, #d9b15a)';
+            pillYes.style.color = 'var(--night, #0e051c)';
+          }
+          if (pillNo) {
+            pillNo.style.background = 'transparent';
+            pillNo.style.color = 'var(--foil-hi, #fbefc0)';
+          }
+          if (paxField) paxField.style.display = 'grid';
+        } else {
+          if (pillNo) {
+            pillNo.style.background = '#ef4444';
+            pillNo.style.color = '#ffffff';
+          }
+          if (pillYes) {
+            pillYes.style.background = 'transparent';
+            pillYes.style.color = 'var(--foil-hi, #fbefc0)';
+          }
+          if (paxField) paxField.style.display = 'none';
+        }
+      };
+
+      const syncUiTranslations = (isEn) => {
+        const setText = (id, kmText, enText) => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          const target = el.querySelector('span') || el;
+          target.textContent = isEn ? enText : kmText;
+        };
+        const setPlaceholder = (id, kmText, enText) => {
+          const el = document.getElementById(id);
+          if (el) el.setAttribute('placeholder', isEn ? enText : kmText);
+        };
+
+        setText('rsvp-section-kicker', 'RSVP & ពាក្យជូនពរ', 'RSVP & Wishes');
+        setText('rsvp-section-title', 'ឆ្លើយតបការចូលរួម និងជូនពរ', 'Confirm Attendance & Wishes');
+        setText('rsvp-card-title', 'ការឆ្លើយតប (RSVP)', 'RSVP');
+        setText('rsvp-name-label', 'ឈ្មោះភ្ញៀវកិត្តិយស', 'Your Name');
+        setPlaceholder('rsvp-name', 'បញ្ចូលឈ្មោះរបស់អ្នក...', 'Enter your name...');
+        setText('rsvp-attendance-label', 'ការចូលរួម', 'Attendance');
+        setText('pill-yes', 'ចូលរួមដោយរីករាយ', 'Joyfully Attending');
+        setText('pill-no', 'សោកស្តាយ មិនបានចូលរួម', 'Regretfully Decline');
+        setText('rsvp-count-label', 'ចំនួនអ្នកចូលរួម', 'Number of Guests');
+        setText('rsvp-notes-label', 'កំណត់ចំណាំ', 'Notes');
+        setPlaceholder('rsvp-notes', 'កំណត់ចំណាំ ឬចំណង់ចំណូលចិត្តម្ហូប...', 'Dietary notes or message...');
+        setText('rsvp-submit-label', 'បញ្ជាក់ការឆ្លើយតប', 'Confirm RSVP');
+
+        setText('wish-card-title', 'ពាក្យជូនពរ', 'Wedding Wishes');
+        setText('wish-name-label', 'ឈ្មោះរបស់អ្នក', 'Your Name');
+        setPlaceholder('wish-name', 'បញ្ចូលឈ្មោះរបស់អ្នក...', 'Enter your name...');
+        setText('wish-message-label', 'ពាក្យជូនពរ', 'Your Blessing');
+        setPlaceholder('wish-message', 'សរសេរពាក្យជូនពរដល់គូស្វាមីភរិយា...', 'Write your blessing for the couple...');
+        setText('wish-submit-label', 'ផ្ញើពាក្យជូនពរ', 'Send Wish');
+
+        setText('pill-shortcut-venue', 'ទីតាំង', 'Location');
+        setText('pill-shortcut-rsvp', 'ឆ្លើយតប', 'RSVP');
+        setText('hero-shortcut-venue', 'ទីតាំង', 'Location');
+        setText('hero-shortcut-rsvp', 'ឆ្លើយតប RSVP', 'RSVP');
+        setText('venue-rsvp-shortcut', 'ឆ្លើយតប RSVP', 'RSVP');
+
+        syncRsvpCountDropdown();
       };
 
       const applyGuestDOM = () => {
+        const isEn = getCurrentLangIsEn();
         const name = activeGuestInfo.name;
         const heroBanner = document.getElementById('hero-guest-welcome');
         const wordsDed = document.getElementById('words-guest-dedication');
+
+        syncRsvpCountDropdown();
+        if (activeGuestInfo.rsvpStatus === 'DECLINED') {
+          syncRsvpStatusRadios('DECLINED');
+        } else {
+          syncRsvpStatusRadios('ATTENDING');
+        }
 
         if (!name) {
           if (heroBanner) heroBanner.style.display = 'none';
@@ -2022,13 +2260,23 @@
         if (heroName && heroName.textContent !== name) heroName.textContent = name;
 
         // Words invitation card dedication
-        if (wordsDed) wordsDed.style.display = 'block';
+        if (wordsDed) {
+          wordsDed.style.display = 'block';
+          const dedLabel = wordsDed.querySelector('span');
+          if (dedLabel) dedLabel.textContent = isEn ? 'With honour, we invite' : 'សូមគោរពអញ្ជើញ';
+        }
         const wordsName = document.getElementById('words-guest-name');
         if (wordsName && wordsName.textContent !== name) wordsName.textContent = name;
         const wordsMeta = document.getElementById('words-guest-meta');
         if (wordsMeta) {
-          const tableStr = table ? ` · ${table.startsWith('តុ') ? table : 'តុលេខ ' + table}` : '';
-          const metaText = maxPax ? `ចំនួនកៅអីត្រៀមជូន៖ ${toKmNum(maxPax)} នាក់${tableStr}` : (table ? table : '');
+          const tableStr = table
+            ? (isEn ? ` · Table ${table}` : ` · ${table.startsWith('តុ') ? table : 'តុលេខ ' + table}`)
+            : '';
+          const metaText = maxPax
+            ? (isEn
+                ? `Seats reserved: ${maxPax} ${maxPax === 1 ? 'guest' : 'guests'}${tableStr}`
+                : `ចំនួនកៅអីត្រៀមជូន៖ ${toKmNum(maxPax)} នាក់${tableStr}`)
+            : (table ? table : '');
           if (wordsMeta.textContent !== metaText) wordsMeta.textContent = metaText;
           wordsMeta.style.display = metaText ? 'block' : 'none';
         }
@@ -2042,24 +2290,28 @@
         if (wishNameInput && (!wishNameInput.value || wishNameInput.value === 'ភ្ញៀវកិត្តិយស')) {
           wishNameInput.value = name;
         }
-        const countSelect = document.getElementById('rsvp-count');
-        if (countSelect && activeGuestInfo.attendeesCount) {
-          countSelect.value = String(activeGuestInfo.attendeesCount);
+        const notesInput = document.getElementById('rsvp-notes');
+        if (notesInput && !notesInput.value && activeGuestInfo.notes) {
+          notesInput.value = activeGuestInfo.notes;
         }
       };
 
       async function resolveGuest() {
-        if (activeGuestInfo.name) {
-          applyGuestDOM();
-        }
+        syncUiTranslations(getCurrentLangIsEn());
+        applyGuestDOM();
 
         const handleGuestData = (data) => {
           if (data && data.guest) {
             activeGuestInfo.name = decodeEntities(data.guest.name) || activeGuestInfo.name;
             activeGuestInfo.category = decodeEntities(data.guest.category) || 'VIP';
             activeGuestInfo.tableNumber = decodeEntities(data.guest.tableNumber) || '';
-            activeGuestInfo.maxGuests = data.guest.maxGuests || 2;
-            activeGuestInfo.attendeesCount = data.guest.attendeesCount || 1;
+            activeGuestInfo.maxGuests = Number(data.guest.maxGuests) || 2;
+            activeGuestInfo.attendeesCount =
+              data.guest.attendeesCount !== undefined && data.guest.attendeesCount !== null
+                ? Number(data.guest.attendeesCount)
+                : 1;
+            activeGuestInfo.rsvpStatus = data.guest.rsvpStatus || 'PENDING';
+            activeGuestInfo.notes = decodeEntities(data.guest.notes || '');
             applyGuestDOM();
           }
         };
@@ -2069,9 +2321,9 @@
             const data = await window.__guestLookupPromise;
             handleGuestData(data);
           } catch (e) {}
-        } else if (code) {
+        } else if (invitationCode) {
           try {
-            const res = await fetch('/api/guests/lookup?code=' + encodeURIComponent(code) + '&_t=' + Date.now(), {
+            const res = await fetch('/api/guests/lookup?code=' + encodeURIComponent(invitationCode) + '&_t=' + Date.now(), {
               cache: 'no-store'
             });
             if (res.ok) {
@@ -3200,7 +3452,6 @@
 
         return `
           <div class="tri-map" style="height:100%;overflow-y:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;">
-            ${existingSvg || ''}
             <h5>${heading}</h5>
             ${contactsHtml}
           </div>
@@ -3401,13 +3652,27 @@
           });
         }
 
-        // Inside Reveal Card kicker & date formatting matching Photo 1
+        // Inside Reveal Card kicker & date formatting matching Asia/Phnom_Penh schedule
         const cardKickerEl = document.querySelector('.e2__card-kicker');
         if (cardKickerEl && cardKickerEl.textContent !== envTitle) {
           cardKickerEl.textContent = envTitle;
         }
 
-        if (ev.eventDate) {
+        const isCurrentEn = getCurrentLangIsEn();
+        syncUiTranslations(isCurrentEn);
+
+        const schedHelper = window.EventCalendarSchedule;
+        const schedule = schedHelper ? schedHelper.resolveEventSchedule(ev) : null;
+        window.__resolvedEventSchedule = schedule;
+
+        if (schedule && schedule.dateParts) {
+          const disp0 = schedule.display[isCurrentEn ? 'en' : 'km'];
+          if (disp0 && disp0.slashDate) {
+            document.querySelectorAll('.e2__card-date').forEach(el => {
+              if (el.textContent !== disp0.slashDate) el.textContent = disp0.slashDate;
+            });
+          }
+        } else if (ev.eventDate) {
           const d = new Date(ev.eventDate);
           if (!isNaN(d.getTime())) {
             const formattedDate = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
@@ -3517,95 +3782,117 @@
           });
         }
 
-        // 4. Event Date, Times & Live Countdown
-        if (ev.eventDate) {
-          const d = new Date(ev.eventDate);
-          if (!isNaN(d.getTime())) {
-            const dayStr = toKmNum(String(d.getDate()).padStart(2, '0'));
-            const monthStr = kmMonths[d.getMonth()] || '';
-            const yearStr = toKmNum(d.getFullYear());
-            const weekdayStr = 'ថ្ងៃ' + (kmDays[d.getDay()] || '');
-            const weekdayShortStr = kmDays[d.getDay()] || '';
+        // 4. Event Date, Times & Live Countdown (shared Asia/Phnom_Penh schedule)
+        if (schedule && schedule.dateParts) {
+          const langKey = isCurrentEn ? 'en' : 'km';
+          const disp = schedule.display[langKey];
 
-            document.querySelectorAll('[data-date="day"]').forEach(el => el.textContent = dayStr);
-            document.querySelectorAll('[data-date="month"]').forEach(el => el.textContent = monthStr);
-            document.querySelectorAll('[data-date="year"]').forEach(el => el.textContent = yearStr);
-            const rfYear = document.getElementById('year');
-            if (rfYear) rfYear.textContent = yearStr;
-            document.querySelectorAll('[data-date="weekdayShort"]').forEach(el => el.textContent = weekdayShortStr);
-            document.querySelectorAll('[data-date="weekday"]').forEach(el => el.textContent = weekdayStr);
-            document.querySelectorAll('[data-date="date"]').forEach(el => el.textContent = `ទី${dayStr} ខែ${monthStr} ឆ្នាំ${yearStr}`);
-            const rfDate = document.getElementById('rf-date');
-            if (rfDate) rfDate.textContent = `${weekdayStr} ទី${dayStr} ខែ${monthStr} ឆ្នាំ${yearStr}`;
+          document.querySelectorAll('[data-date="day"]').forEach(el => el.textContent = disp.day);
+          document.querySelectorAll('[data-date="month"]').forEach(el => el.textContent = disp.month);
+          document.querySelectorAll('[data-date="year"]').forEach(el => el.textContent = disp.year);
+          const rfYear = document.getElementById('year');
+          if (rfYear) rfYear.textContent = disp.year;
+          document.querySelectorAll('[data-date="weekdayShort"]').forEach(el => el.textContent = disp.weekdayShort);
+          document.querySelectorAll('[data-date="weekday"]').forEach(el => el.textContent = disp.weekday);
+          document.querySelectorAll('[data-date="date"]').forEach(el => el.textContent = disp.date);
+          const rfDate = document.getElementById('rf-date');
+          if (rfDate) rfDate.textContent = `${disp.weekday} ${disp.date}`;
 
-            const timeDisplay = ev.receptionTime || ev.ceremonyTime || 'ម៉ោង ៤:០០ រសៀល';
-            document.querySelectorAll('[data-date="time"]').forEach(el => el.textContent = timeDisplay);
-            document.querySelectorAll('[data-t="cardWhen"]').forEach(el => el.textContent = `នៅ${weekdayStr} ទី${dayStr} ខែ${monthStr} ឆ្នាំ${yearStr} ${timeDisplay}`);
+          const timeDisplay = disp.time || '';
+          document.querySelectorAll('[data-date="time"]').forEach(el => {
+            el.textContent = timeDisplay;
+            el.style.display = timeDisplay ? '' : 'none';
+          });
+          document.querySelectorAll('[data-t="cardWhen"]').forEach(el => {
+            el.textContent = disp.cardWhen;
+          });
 
-            // Live Countdown Timer
-            if (!countdownTimerInterval) {
-              const targetTime = d.getTime();
-              const updateCount = () => {
-                const diff = Math.max(0, targetTime - Date.now());
-                const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-                const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
-                const minutes = Math.floor((diff / (1000 * 60)) % 60);
-                const seconds = Math.floor((diff / 1000) % 60);
+          // Live Countdown Timer to Asia/Phnom_Penh event instant
+          if (schedule.startTimestampMs) {
+            if (countdownTimerInterval) {
+              clearInterval(countdownTimerInterval);
+              countdownTimerInterval = null;
+            }
+            const targetTime = schedule.startTimestampMs;
+            const updateCount = () => {
+              const langNowEn = getCurrentLangIsEn();
+              const diff = Math.max(0, targetTime - Date.now());
+              const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+              const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
+              const minutes = Math.floor((diff / (1000 * 60)) % 60);
+              const seconds = Math.floor((diff / 1000) % 60);
 
-                const dEl = document.querySelector('[data-u="d"]');
-                const hEl = document.querySelector('[data-u="h"]');
-                const mEl = document.querySelector('[data-u="m"]');
-                const sEl = document.querySelector('[data-u="s"]');
-
-                if (dEl) dEl.textContent = toKmNum(String(days).padStart(2, '0'));
-                if (hEl) hEl.textContent = toKmNum(String(hours).padStart(2, '0'));
-                if (mEl) mEl.textContent = toKmNum(String(minutes).padStart(2, '0'));
-                if (sEl) sEl.textContent = toKmNum(String(seconds).padStart(2, '0'));
+              const fmt = (val) => {
+                const padded = String(val).padStart(2, '0');
+                return langNowEn ? padded : toKmNum(padded);
               };
-              updateCount();
-              countdownTimerInterval = setInterval(updateCount, 1000);
+              const dEl = document.querySelector('[data-u="d"]');
+              const hEl = document.querySelector('[data-u="h"]');
+              const mEl = document.querySelector('[data-u="m"]');
+              const sEl = document.querySelector('[data-u="s"]');
+
+              if (dEl) dEl.textContent = fmt(days);
+              if (hEl) hEl.textContent = fmt(hours);
+              if (mEl) mEl.textContent = fmt(minutes);
+              if (sEl) sEl.textContent = fmt(seconds);
+            };
+            updateCount();
+            countdownTimerInterval = setInterval(updateCount, 1000);
+          }
+
+          // 4b. Add to Calendar (Google Calendar & Apple .ics from single shared schedule)
+          const calMsgEl = document.getElementById('calendar-msg');
+          window.__getCalendarExports = () => ({
+            schedule,
+            googleUrl: schedHelper.buildGoogleCalendarUrl(ev, schedule),
+            icsContent: schedHelper.buildIcsContent(ev, schedule),
+          });
+          window.__handleCalendarExport = function() {
+            const exports = window.__getCalendarExports();
+            const isEnNow = getCurrentLangIsEn();
+            if (!exports.schedule || !exports.schedule.hasReliableRange || !exports.googleUrl || !exports.icsContent) {
+              if (calMsgEl) {
+                calMsgEl.textContent = isEnNow
+                  ? 'Calendar export is unavailable because the reception end time is missing or ambiguous.'
+                  : 'មិនអាចបន្ថែមទៅប្រតិទិនបានទេ ដោយសារម៉ោងបញ្ចប់នៃកម្មវិធីមិនទាន់ត្រូវបានបញ្ជាក់ច្បាស់លាស់។';
+                calMsgEl.style.color = '#fbbf24';
+                calMsgEl.style.display = 'block';
+              }
+              return false;
+            }
+            if (calMsgEl) {
+              calMsgEl.style.display = 'none';
             }
 
-            // 4b. Add to Calendar (Google Calendar & Apple .ics)
-            const icsBtn = document.getElementById('ics-btn');
-            if (icsBtn) {
-              icsBtn.onclick = function() {
-                const targetD = ev.eventDate ? new Date(ev.eventDate) : new Date();
-                const calTitle = `សិរីសួស្តីអាពាហ៍ពិពាហ៍ ${ev.groomName || 'កូនកំលោះ'} & ${ev.brideName || 'កូនក្រមុំ'}`;
-                const calLoc = ev.venueAddress || ev.venueName || '';
-                const calDesc = `សូមគោរពអញ្ជើញចូលរួមពិធីសិរីសួស្តីអាពាហ៍ពិពាហ៍រវាង ${ev.groomName || ''} & ${ev.brideName || ''} នៅ ${ev.venueName || ''}`;
-                const startISO = targetD.toISOString().replace(/-|:|\.\d\d\d/g, "");
-                const endD = new Date(targetD.getTime() + 4 * 60 * 60 * 1000);
-                const endISO = endD.toISOString().replace(/-|:|\.\d\d\d/g, "");
-                
-                const isApple = /iPhone|iPad|iPod|Macintosh/i.test(navigator.userAgent);
-                if (isApple) {
-                  const icsContent = [
-                    'BEGIN:VCALENDAR',
-                    'VERSION:2.0',
-                    'PRODID:-//RoyalInvite//Wedding//KM',
-                    'BEGIN:VEVENT',
-                    `SUMMARY:${calTitle}`,
-                    `DESCRIPTION:${calDesc}`,
-                    `LOCATION:${calLoc}`,
-                    `DTSTART:${startISO}`,
-                    `DTEND:${endISO}`,
-                    'END:VEVENT',
-                    'END:VCALENDAR'
-                  ].join('\r\n');
-                  const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
-                  const link = document.createElement('a');
-                  link.href = window.URL.createObjectURL(blob);
-                  link.setAttribute('download', 'wedding_invitation.ics');
-                  document.body.appendChild(link);
-                  link.click();
-                  document.body.removeChild(link);
-                } else {
-                  const gUrl = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(calTitle)}&dates=${startISO}/${endISO}&details=${encodeURIComponent(calDesc)}&location=${encodeURIComponent(calLoc)}`;
-                  window.open(gUrl, '_blank');
-                }
-              };
+            const isApple = /iPhone|iPad|iPod|Macintosh/i.test(navigator.userAgent);
+            if (isApple) {
+              const blob = new Blob([exports.icsContent], { type: 'text/calendar;charset=utf-8' });
+              const link = document.createElement('a');
+              const objUrl = window.URL.createObjectURL(blob);
+              link.href = objUrl;
+              link.setAttribute('download', `${(ev.slug || 'wedding_invitation').replace(/[^a-zA-Z0-9_-]/g, '_')}.ics`);
+              document.body.appendChild(link);
+              link.click();
+              document.body.removeChild(link);
+              setTimeout(() => window.URL.revokeObjectURL(objUrl), 2000);
+              if (calMsgEl) {
+                calMsgEl.textContent = isEnNow
+                  ? 'Calendar file (.ics) downloaded.'
+                  : 'បានទាញយកឯកសារប្រតិទិន (.ics) រួចរាល់។';
+                calMsgEl.style.color = '#4ade80';
+                calMsgEl.style.display = 'block';
+              }
+            } else {
+              window.open(exports.googleUrl, '_blank', 'noopener');
             }
+            return true;
+          };
+
+          const icsBtn = document.getElementById('ics-btn');
+          if (icsBtn) {
+            icsBtn.onclick = function() {
+              window.__handleCalendarExport();
+            };
           }
         }
 
@@ -3624,16 +3911,21 @@
             if (el.textContent !== va) el.textContent = va;
           });
         }
-        if (ev.googleMapsUrl) {
-          const mapLink = document.getElementById('map-link');
-          if (mapLink && mapLink.href !== ev.googleMapsUrl) mapLink.href = ev.googleMapsUrl;
+        const mapLink = document.getElementById('map-link');
+        if (mapLink && ev.googleMapsUrl) {
+          if (mapLink.getAttribute('href') !== ev.googleMapsUrl) {
+            mapLink.href = ev.googleMapsUrl;
+          }
+        } else if (mapLink && !ev.googleMapsUrl) {
+          mapLink.removeAttribute('href');
+          mapLink.style.display = 'none';
         }
         if (ev.venueAddress || ev.venueName) {
           const mapIframe = document.getElementById('venue-map');
           if (mapIframe && !mapIframe.dataset.synced) {
             mapIframe.dataset.synced = "true";
             const query = encodeURIComponent(ev.venueAddress || ev.venueName);
-            const mapUrl = `https://maps.google.com/maps?q=${query}&z=15&output=embed`;
+            const mapUrl = `https://maps.google.com/maps?q=${query}&z=15&hl=${isCurrentEn ? 'en' : 'km'}&output=embed`;
             if ('IntersectionObserver' in window) {
               const mapObs = new IntersectionObserver((entries) => {
                 if (entries.some(entry => entry.isIntersecting)) {
@@ -3648,26 +3940,34 @@
           }
         }
 
-        // 5a. Custom Uploaded Venue Map / Location Photo (Replaces default line map)
+        // 5a. Configured Venue Image Only (Never render unrelated sample SVG map art)
+        const venueCard = document.getElementById('venue-card');
+        const lineMap = document.getElementById('line-map');
         if (ev.venuePhotoUrl) {
           const venueUrl = appendW(ev.venuePhotoUrl, 800);
-          const lineMap = document.getElementById('line-map');
+          if (venueCard) venueCard.style.display = '';
           if (lineMap) {
+            const tapLabel = isCurrentEn ? 'Tap to open map' : 'ចុចដើម្បីបើកផែនទី';
+            const targetMapHref = ev.googleMapsUrl || venueUrl;
             const currentImg = lineMap.querySelector('img[data-custom-venue]');
-            if (!currentImg || currentImg.getAttribute('src') !== venueUrl) {
+            if (!currentImg || currentImg.getAttribute('src') !== venueUrl || lineMap.dataset.lang !== (isCurrentEn ? 'en' : 'km')) {
+              lineMap.dataset.lang = isCurrentEn ? 'en' : 'km';
               lineMap.innerHTML = `
                 <div class="custom-venue-photo-wrapper" style="position:relative;overflow:hidden;border-radius:14px;margin:0.5rem auto 0;box-shadow:0 8px 24px rgba(0,0,0,0.45);border:1.5px solid var(--foil, #d9b15a);background:var(--night, #0e051c);max-width:100%;">
-                  <a href="${ev.googleMapsUrl || venueUrl}" target="_blank" rel="noopener" style="display:block;text-decoration:none;cursor:pointer;">
-                    <img data-custom-venue="true" src="${venueUrl}" alt="Venue Location Map" loading="lazy" decoding="async" style="width:100%;height:auto;max-height:520px;object-fit:contain;display:block;margin:0 auto;transition:transform 0.3s ease;" onmouseover="this.style.transform='scale(1.02)'" onmouseout="this.style.transform='scale(1)'" />
+                  <a href="${targetMapHref}" target="_blank" rel="noopener" style="display:block;text-decoration:none;cursor:pointer;">
+                    <img data-custom-venue="true" src="${venueUrl}" alt="${isCurrentEn ? 'Venue photo' : 'រូបភាពទីតាំងកម្មវិធី'}" loading="lazy" decoding="async" style="width:100%;height:auto;max-height:520px;object-fit:contain;display:block;margin:0 auto;transition:transform 0.3s ease;" />
                     <div style="position:absolute;bottom:10px;right:10px;background:var(--bg, rgba(37,14,68,0.9));border:1px solid var(--foil, #d9b15a);border-radius:8px;padding:6px 12px;font-size:0.78rem;color:var(--foil-hi, #fbefc0);display:flex;align-items:center;gap:6px;pointer-events:none;backdrop-filter:blur(6px);box-shadow:0 3px 10px rgba(0,0,0,0.45);">
                       <svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:currentColor;"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5a2.5 2.5 0 0 1 0-5 2.5 2.5 0 0 1 0 5z"/></svg>
-                      <span style="font-family:var(--f-kh, sans-serif);font-weight:600;">ចុចដើម្បីបើកផែនទី</span>
+                      <span style="font-family:var(--f-kh, sans-serif);font-weight:600;">${tapLabel}</span>
                     </div>
                   </a>
                 </div>
               `;
             }
           }
+        } else {
+          if (venueCard) venueCard.style.display = 'none';
+          if (lineMap) lineMap.innerHTML = '';
         }
 
         // Ensure language toggle doesn't overwrite custom venue photo
@@ -3676,12 +3976,16 @@
           langToggle.dataset.venueHooked = "true";
           langToggle.addEventListener('click', () => {
             setTimeout(() => {
-              if (activeEventData) {
+              if (window.__syncActiveEvent) {
+                window.__syncActiveEvent();
+              } else if (activeEventData) {
                 applyEventDOM();
               }
             }, 60);
             setTimeout(() => {
-              if (activeEventData) {
+              if (window.__syncActiveEvent) {
+                window.__syncActiveEvent();
+              } else if (activeEventData) {
                 applyEventDOM();
               }
             }, 350);
@@ -3787,23 +4091,28 @@
             } catch (e) {}
           }
 
-          const d2Base = ev.eventDate ? new Date(ev.eventDate) : new Date(2026, 11, 12);
-          const d2 = isNaN(d2Base.getTime()) ? new Date(2026, 11, 12) : d2Base;
+          const dp = (schedule && schedule.dateParts) ? schedule.dateParts : null;
+          const d2Base = dp
+            ? new Date(Date.UTC(dp.year, dp.month, dp.day, 12, 0, 0))
+            : (ev.eventDate ? new Date(ev.eventDate) : new Date(Date.UTC(2026, 11, 12, 12, 0, 0)));
+          const d2Valid = isNaN(d2Base.getTime()) ? new Date(Date.UTC(2026, 11, 12, 12, 0, 0)) : d2Base;
+          const d2 = dp ? d2Valid : new Date(Date.UTC(d2Valid.getFullYear(), d2Valid.getMonth(), d2Valid.getDate(), 12, 0, 0));
           const d1 = new Date(d2.getTime() - 24 * 60 * 60 * 1000);
           const enMonths = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
           const enDays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-          const day1Km = `កម្មវិធីទី១ ថ្ងៃ${kmDays[d1.getDay()]} ទី${toKmNum(d1.getDate())} ខែ${kmMonths[d1.getMonth()]} ឆ្នាំ${toKmNum(d1.getFullYear())}`;
-          const day2Km = `កម្មវិធីទី២ ថ្ងៃ${kmDays[d2.getDay()]} ទី${toKmNum(d2.getDate())} ខែ${kmMonths[d2.getMonth()]} ឆ្នាំ${toKmNum(d2.getFullYear())}`;
-          const day1En = `Day 1 · ${enDays[d1.getDay()]} ${d1.getDate()} ${enMonths[d1.getMonth()]} ${d1.getFullYear()}`;
-          const day2En = `Day 2 · ${enDays[d2.getDay()]} ${d2.getDate()} ${enMonths[d2.getMonth()]} ${d2.getFullYear()}`;
+          const day1Km = `កម្មវិធីទី១ ថ្ងៃ${kmDays[d1.getUTCDay()]} ទី${toKmNum(d1.getUTCDate())} ខែ${kmMonths[d1.getUTCMonth()]} ឆ្នាំ${toKmNum(d1.getUTCFullYear())}`;
+          const day2Km = `កម្មវិធីទី២ ថ្ងៃ${kmDays[d2.getUTCDay()]} ទី${toKmNum(d2.getUTCDate())} ខែ${kmMonths[d2.getUTCMonth()]} ឆ្នាំ${toKmNum(d2.getUTCFullYear())}`;
+          const day1En = `Day 1 · ${enDays[d1.getUTCDay()]} ${d1.getUTCDate()} ${enMonths[d1.getUTCMonth()]} ${d1.getUTCFullYear()}`;
+          const day2En = `Day 2 · ${enDays[d2.getUTCDay()]} ${d2.getUTCDate()} ${enMonths[d2.getUTCMonth()]} ${d2.getUTCFullYear()}`;
           const isEn = document.body.getAttribute('data-lang') === 'en';
 
           if (customProgramme && Array.isArray(customProgramme) && customProgramme.length > 0) {
             progList.innerHTML = customProgramme.map((day, dIdx) => {
               const rawTitle = decodeEntities(day.dayTitle || '');
               const rawDate = decodeEntities(day.dayDate || day.date || '');
-              const fallbackDateKm = `ថ្ងៃ${kmDays[(dIdx === 0 ? d1 : d2).getDay()]} ទី${toKmNum((dIdx === 0 ? d1 : d2).getDate())} ខែ${kmMonths[(dIdx === 0 ? d1 : d2).getMonth()]} ឆ្នាំ${toKmNum((dIdx === 0 ? d1 : d2).getFullYear())}`;
-              const fallbackDateEn = `${enDays[(dIdx === 0 ? d1 : d2).getDay()]} ${(dIdx === 0 ? d1 : d2).getDate()} ${enMonths[(dIdx === 0 ? d1 : d2).getMonth()]} ${(dIdx === 0 ? d1 : d2).getFullYear()}`;
+              const refDay = dIdx === 0 ? d1 : d2;
+              const fallbackDateKm = `ថ្ងៃ${kmDays[refDay.getUTCDay()]} ទី${toKmNum(refDay.getUTCDate())} ខែ${kmMonths[refDay.getUTCMonth()]} ឆ្នាំ${toKmNum(refDay.getUTCFullYear())}`;
+              const fallbackDateEn = `${enDays[refDay.getUTCDay()]} ${refDay.getUTCDate()} ${enMonths[refDay.getUTCMonth()]} ${refDay.getUTCFullYear()}`;
               const hasYearInTitle = /[0-9០-៩]{4}|ខែ|January|February|March|April|May|June|July|August|September|October|November|December/i.test(rawTitle);
               const dateSuffix = rawDate ? ` · ${rawDate}` : (!hasYearInTitle ? ` · ${isEn ? fallbackDateEn : fallbackDateKm}` : '');
               const finalTitle = rawTitle ? `${rawTitle}${dateSuffix}` : (isEn ? (dIdx === 0 ? day1En : day2En) : (dIdx === 0 ? day1Km : day2Km));
@@ -3827,8 +4136,10 @@
             }).join('');
           } else {
             const venueText = ev.venueName ? decodeEntities(ev.venueName) : 'គេហដ្ឋានខាងស្រី';
-            const receptionKmTime = ev.receptionTime ? toKmNum(ev.receptionTime) : '០៤:០០ រសៀល';
-            const receptionEnTime = ev.receptionTime ? ev.receptionTime : '04:00 PM';
+            const schedTimeKm = (schedule && schedule.display && schedule.display.km.time) || (ev.receptionTime ? ev.receptionTime : 'ម៉ោង ០៤:០០ រសៀល');
+            const schedTimeEn = (schedule && schedule.display && schedule.display.en.time) || (ev.receptionTime ? ev.receptionTime : '04:00 PM');
+            const receptionKmTime = schedTimeKm;
+            const receptionEnTime = schedTimeEn;
             const morningKmTime = ev.ceremonyTime ? toKmNum(ev.ceremonyTime.split('-')[0].trim()) : '០៦:៣០ ព្រឹក';
 
             progList.innerHTML = `
@@ -3899,7 +4210,7 @@
                     <span class="prow__name">${isEn ? 'Lunch for honoured guests; morning wedding rites conclude' : 'អញ្ជើញភ្ញៀវកិត្តិយសពិសាអាហារថ្ងៃត្រង់ បញ្ចប់កិច្ចអាពាហ៍ពិពាហ៍ពេលព្រឹក'}</span>
                   </li>
                   <li class="prow prow--main">
-                    <span class="prow__time">${isEn ? receptionEnTime : `ម៉ោង ${receptionKmTime}`}</span>
+                    <span class="prow__time">${isEn ? receptionEnTime : (/^(?:ម៉ោង|\d|០|១|២|៣|៤|៥|៦|៧|៨|៩)/.test(receptionKmTime) ? receptionKmTime : `ម៉ោង ${receptionKmTime}`)}</span>
                     <span class="prow__sep" aria-hidden="true">:</span>
                     <span class="prow__name">${isEn ? `Grand dinner reception at ${venueText}. Thank you!` : `អញ្ជើញភ្ញៀវកិត្តិយសពិសាភោជនាហារ នៅ${venueText} ដោយមេត្រីភាព ។ សូមអរគុណ !`}</span>
                   </li>
@@ -3909,8 +4220,7 @@
           }
         }
 
-        // 6b. 3D Gate Envelope Flaps: Left (Programme & Date) & Right (Host Contacts & Map)
-        const isCurrentEn = document.body.getAttribute('data-lang') === 'en';
+        // 6b. 3D Gate Envelope Flaps: Left (Programme & Date) & Right (Host Contacts, never sample map)
         const triL = document.getElementById('tri-l');
         const triR = document.getElementById('tri-r');
         if (triL) {
@@ -3924,15 +4234,7 @@
           const triRContent = triR.querySelector('.tri__content');
           if (triRContent) {
             triRContent.dataset.lastSyncLang = isCurrentEn ? 'en' : 'km';
-            const existingSvg = triRContent.querySelector('svg.linemap');
-            if (existingSvg) {
-              const labelEl = existingSvg.querySelector('.lm-label');
-              if (labelEl && ev.venueName) {
-                labelEl.textContent = decodeEntities(ev.venueName.split('(')[0].trim());
-              }
-              window.__lastTriLinemapSvg = existingSvg.outerHTML;
-            }
-            triRContent.innerHTML = buildTriRightHTML(ev, isCurrentEn, window.__lastTriLinemapSvg || '');
+            triRContent.innerHTML = buildTriRightHTML(ev, isCurrentEn, '');
           }
         }
 
@@ -3945,22 +4247,14 @@
             if (tL && tR && activeEventData) {
               const cL = tL.querySelector('.tri__content');
               const cR = tR.querySelector('.tri__content');
-              const curLang = document.body.getAttribute('data-lang') === 'en';
+              const curLang = getCurrentLangIsEn();
               if (cL && (!cL.dataset.lastSyncLang || cL.dataset.lastSyncLang !== (curLang ? 'en' : 'km'))) {
                 cL.dataset.lastSyncLang = curLang ? 'en' : 'km';
                 cL.innerHTML = buildTriLeftHTML(activeEventData, curLang);
               }
               if (cR && (!cR.dataset.lastSyncLang || cR.dataset.lastSyncLang !== (curLang ? 'en' : 'km'))) {
                 cR.dataset.lastSyncLang = curLang ? 'en' : 'km';
-                const exSvg = cR.querySelector('svg.linemap');
-                if (exSvg) {
-                  const lbl = exSvg.querySelector('.lm-label');
-                  if (lbl && activeEventData.venueName) {
-                    lbl.textContent = decodeEntities(activeEventData.venueName.split('(')[0].trim());
-                  }
-                  window.__lastTriLinemapSvg = exSvg.outerHTML;
-                }
-                cR.innerHTML = buildTriRightHTML(activeEventData, curLang, window.__lastTriLinemapSvg || '');
+                cR.innerHTML = buildTriRightHTML(activeEventData, curLang, '');
               }
             }
           });
@@ -4036,19 +4330,22 @@
           } catch (e) {}
 
           const giftCards = document.getElementById('gift-cards');
-          if (giftCards && giftCards.dataset.lastGiftHash !== String(ev.bankAccountInfo)) {
-            giftCards.dataset.lastGiftHash = String(ev.bankAccountInfo);
+          const giftHash = `${String(ev.bankAccountInfo)}|${isCurrentEn ? 'en' : 'km'}`;
+          if (giftCards && giftCards.dataset.lastGiftHash !== giftHash) {
+            giftCards.dataset.lastGiftHash = giftHash;
             const bankName = bankData ? decodeEntities(bankData.bankName || '') : '';
             const accNum = bankData ? decodeEntities(bankData.accountNumber || '') : decodeEntities(ev.bankAccountInfo);
             const accName = bankData ? decodeEntities(bankData.accountName || '') : '';
             const qrImg = bankData ? bankData.qrImageUrl : null;
             const copyText = [bankName, accNum, accName].filter(Boolean).join(' - ') || accNum;
+            const copyBtnText = isCurrentEn ? 'Copy Account Info' : 'ចម្លងលេខកុង';
+            const copiedText = isCurrentEn ? '✓ Copied!' : '✓ បានចម្លងជោគជ័យ!';
 
             giftCards.innerHTML = `
               <div style="background:linear-gradient(160deg,var(--olive-800,#431475),var(--bg,#250e44));border:1.5px solid var(--foil,#d9b15a);border-radius:22px;padding:2rem 1.5rem;max-width:480px;margin:1.5rem auto;text-align:center;box-shadow:0 18px 40px rgba(0,0,0,0.5)">
                 <div style="width:54px;height:54px;margin:0 auto 1rem;background:rgba(217,177,90,0.16);border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--foil,#d9b15a);font-size:1.6rem">🎁</div>
-                <h4 style="font-family:var(--f-moul);color:var(--foil-hi,#fbefc0);font-size:1.15rem;margin:0 0 0.5rem;line-height:1.8">ចំណងដៃអាពាហ៍ពិពាហ៍ (Wedding Gift)</h4>
-                <p style="color:var(--cream-dim,#d9d2bb);font-size:0.84rem;margin:0 0 1.2rem;line-height:1.75">សូមថ្លែងអំណរគុណយ៉ាងជ្រាលជ្រៅចំពោះទឹកចិត្តដ៏ថ្លៃថ្លា</p>
+                <h4 style="font-family:var(--f-moul);color:var(--foil-hi,#fbefc0);font-size:1.15rem;margin:0 0 0.5rem;line-height:1.8">${isCurrentEn ? 'Wedding Gift' : 'ចំណងដៃអាពាហ៍ពិពាហ៍'}</h4>
+                <p style="color:var(--cream-dim,#d9d2bb);font-size:0.84rem;margin:0 0 1.2rem;line-height:1.75">${isCurrentEn ? 'With deepest gratitude for your generous blessings' : 'សូមថ្លែងអំណរគុណយ៉ាងជ្រាលជ្រៅចំពោះទឹកចិត្តដ៏ថ្លៃថ្លា'}</p>
                 
                 ${qrImg ? `
                   <div style="margin: 0 auto 1.2rem; max-width: 240px; background: #ffffff; padding: 0.85rem; border-radius: 18px; border: 2px solid var(--foil, #d9b15a); box-shadow: 0 10px 25px rgba(0,0,0,0.45)">
@@ -4064,11 +4361,11 @@
                 </div>
                 <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:0.6rem;margin-top:0.8rem">
                   <button type="button" class="btn" style="padding:0.65rem 1.4rem;min-height:44px;font-size:0.86rem" id="copy-bank-btn">
-                    <span>ចម្លងលេខកុង (Copy Info)</span>
+                    <span>${copyBtnText}</span>
                   </button>
                   ${qrImg ? `
                     <a href="${qrImg}" download="Wedding_KHQR.jpg" class="btn btn-secondary" style="padding:0.65rem 1.4rem;min-height:44px;font-size:0.86rem;text-decoration:none;display:inline-flex;align-items:center;gap:0.4rem;border:1px solid #d9b15a;background:rgba(217,177,90,0.16);color:#fbefc0;border-radius:999px" target="_blank">
-                      <span>📥 ទាញយក QR (Save QR)</span>
+                      <span>${isCurrentEn ? 'Save QR' : 'ទាញយក QR'}</span>
                     </a>
                   ` : ''}
                 </div>
@@ -4078,8 +4375,8 @@
             if (copyBtn) {
               copyBtn.onclick = () => {
                 navigator.clipboard.writeText(copyText);
-                copyBtn.innerHTML = '<span>✓ បានចម្លងជោគជ័យ!</span>';
-                setTimeout(() => { copyBtn.innerHTML = '<span>ចម្លងលេខកុង (Copy Info)</span>'; }, 2500);
+                copyBtn.innerHTML = `<span>${copiedText}</span>`;
+                setTimeout(() => { copyBtn.innerHTML = `<span>${copyBtnText}</span>`; }, 2500);
               };
             }
           }
@@ -4189,7 +4486,7 @@
           grid.dataset.lastMediaHash = mediaHash;
           grid.innerHTML = '';
           grid.style.setProperty('display', 'grid', 'important');
-          grid.style.gridTemplateColumns = 'repeat(auto-fill, minmax(280px, 1fr))';
+          grid.style.gridTemplateColumns = 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))';
           grid.style.gap = '1.4rem';
           grid.style.padding = '1.8rem 1rem';
           grid.style.maxWidth = '1200px';
@@ -4330,21 +4627,30 @@
         }
       }
 
+      window.__syncActiveEvent = () => {
+        const isEn = getCurrentLangIsEn();
+        syncUiTranslations(isEn);
+        applyGuestDOM();
+        applyEventDOM();
+      };
+
       // 2. Load and submit Wishes
       async function loadWishes() {
         try {
-          var s = window.__eventSlug || 'raksmey-and-pheakdey';
+          const s = window.__eventSlug || '';
+          if (!s) return;
           const res = await fetch('/api/wishes?slug=' + encodeURIComponent(s));
+          if (!res.ok) return;
           const data = await res.json();
           const list = document.getElementById('wishes-list');
-          if (list && data.wishes) {
+          if (list && Array.isArray(data.wishes)) {
             list.innerHTML = data.wishes.map(w => `
               <div style="background:var(--night,#0e051c);border:1px solid rgba(217,177,90,0.3);border-radius:12px;padding:0.75rem 1rem">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.25rem">
-                  <span style="color:var(--foil-hi);font-family:var(--f-moul);font-size:0.85rem;line-height:1.6">${w.senderName}</span>
-                  <span style="color:var(--cream-dim,#d9d2bb);opacity:0.7;font-size:0.75rem">${new Date(w.createdAt).toLocaleDateString()}</span>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.25rem;gap:0.5rem">
+                  <span style="color:var(--foil-hi);font-family:var(--f-moul);font-size:0.85rem;line-height:1.6">${escapeHtml(w.senderName)}</span>
+                  <span style="color:var(--cream-dim,#d9d2bb);opacity:0.7;font-size:0.75rem;white-space:nowrap">${new Date(w.createdAt).toLocaleDateString()}</span>
                 </div>
-                <p style="margin:0;color:var(--cream,#f5efdd);font-size:0.88rem;line-height:1.75">${w.message}</p>
+                <p style="margin:0;color:var(--cream,#f5efdd);font-size:0.88rem;line-height:1.75;overflow-wrap:anywhere">${escapeHtml(w.message)}</p>
               </div>
             `).join('');
           }
@@ -4361,12 +4667,35 @@
           const msgInput = document.getElementById('wish-message');
           const wishMsg = document.getElementById('wish-msg');
           const submitBtn = document.getElementById('wish-submit-btn');
+          const isEn = getCurrentLangIsEn();
 
-          if (!nameInput.value.trim() || !msgInput.value.trim()) return;
+          if (!nameInput.value.trim() || !msgInput.value.trim()) {
+            if (wishMsg) {
+              wishMsg.textContent = isEn
+                ? 'Please enter both your name and blessing message.'
+                : 'សូមបញ្ចូលឈ្មោះ និងពាក្យជូនពររបស់អ្នក។';
+              wishMsg.style.color = '#fca5a5';
+              wishMsg.style.display = 'block';
+            }
+            return;
+          }
+
+          const s = window.__eventSlug || (activeEventData && activeEventData.slug) || '';
+          if (!s) {
+            if (wishMsg) {
+              wishMsg.textContent = isEn
+                ? 'Could not determine the wedding event. Please reload and try again.'
+                : 'មិនអាចកំណត់កម្មវិធីមង្គលការបានទេ។ សូមផ្ទុកទំព័រឡើងវិញ ហើយសាកល្បងម្ដងទៀត។';
+              wishMsg.style.color = '#fca5a5';
+              wishMsg.style.display = 'block';
+            }
+            return;
+          }
+
           submitBtn.disabled = true;
+          if (wishMsg) wishMsg.style.display = 'none';
 
           try {
-            var s = window.__eventSlug || 'raksmey-and-pheakdey';
             const res = await fetch('/api/wishes', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -4376,16 +4705,36 @@
                 message: msgInput.value.trim()
               })
             });
-            const data = await res.json();
-            if (data.success) {
+            let data = null;
+            try { data = await res.json(); } catch {}
+
+            if (res.ok && data && data.success) {
               msgInput.value = '';
-              wishMsg.textContent = '✓ ពាក្យជូនពរត្រូវបានផ្ញើដោយជោគជ័យ! សូមអរគុណ';
-              wishMsg.style.display = 'block';
+              if (wishMsg) {
+                wishMsg.textContent = isEn
+                  ? '✓ Thank you! Your blessing has been sent.'
+                  : '✓ ពាក្យជូនពរត្រូវបានផ្ញើដោយជោគជ័យ! សូមអរគុណ';
+                wishMsg.style.color = '#4ade80';
+                wishMsg.style.display = 'block';
+              }
               loadWishes();
-              setTimeout(() => { wishMsg.style.display = 'none'; }, 4000);
+            } else {
+              if (wishMsg) {
+                wishMsg.textContent = (data && data.error)
+                  ? String(data.error)
+                  : (isEn ? 'Could not send wish. Your message is kept so you can retry.' : 'មិនអាចផ្ញើពាក្យជូនពរបានទេ។ សាររបស់អ្នកត្រូវបានរក្សាទុក សូមសាកល្បងម្ដងទៀត។');
+                wishMsg.style.color = '#fca5a5';
+                wishMsg.style.display = 'block';
+              }
             }
           } catch (err) {
-            alert('Failed to send wish');
+            if (wishMsg) {
+              wishMsg.textContent = isEn
+                ? 'Network error while sending wish. Your text is preserved — please try again.'
+                : 'មានបញ្ហាបណ្ដាញពេលផ្ញើពាក្យជូនពរ។ សាររបស់អ្នកត្រូវបានរក្សាទុក សូមសាកល្បងម្ដងទៀត។';
+              wishMsg.style.color = '#fca5a5';
+              wishMsg.style.display = 'block';
+            }
           } finally {
             submitBtn.disabled = false;
           }
@@ -4394,25 +4743,10 @@
 
       // 3. Handle RSVP submission
       const rsvpForm = document.getElementById('rsvp-form');
-      const pillYes = document.getElementById('pill-yes');
-      const pillNo = document.getElementById('pill-no');
-      const paxField = document.getElementById('rsvp-pax-field');
 
       document.querySelectorAll('input[name="rsvp_status"]').forEach(radio => {
         radio.addEventListener('change', (e) => {
-          if (e.target.value === 'ATTENDING') {
-            pillYes.style.background = '#d9b15a';
-            pillYes.style.color = '#1d2010';
-            pillNo.style.background = 'transparent';
-            pillNo.style.color = '#fbefc0';
-            if (paxField) paxField.style.display = 'grid';
-          } else {
-            pillNo.style.background = '#ef4444';
-            pillNo.style.color = '#ffffff';
-            pillYes.style.background = 'transparent';
-            pillYes.style.color = '#fbefc0';
-            if (paxField) paxField.style.display = 'none';
-          }
+          syncRsvpStatusRadios(e.target.value);
         });
       });
 
@@ -4425,31 +4759,87 @@
           const rsvpMsg = document.getElementById('rsvp-msg');
           const submitBtn = document.getElementById('rsvp-submit-btn');
           const statusRadio = document.querySelector('input[name="rsvp_status"]:checked');
+          const rsvpStatusVal = statusRadio ? statusRadio.value : 'ATTENDING';
+          const isEn = getCurrentLangIsEn();
+
+          const s = window.__eventSlug || (activeEventData && activeEventData.slug) || '';
+          if (!s && !invitationCode) {
+            if (rsvpMsg) {
+              rsvpMsg.textContent = isEn
+                ? 'Could not determine the wedding event. Please reload and try again.'
+                : 'មិនអាចកំណត់កម្មវិធីមង្គលការបានទេ។';
+              rsvpMsg.style.color = '#fca5a5';
+              rsvpMsg.style.display = 'block';
+            }
+            return;
+          }
+
+          const selectedCount = rsvpStatusVal === 'ATTENDING'
+            ? (countSelect ? parseInt(countSelect.value, 10) : 1)
+            : 0;
 
           submitBtn.disabled = true;
+          if (rsvpMsg) rsvpMsg.style.display = 'none';
+
           try {
-            var s = window.__eventSlug || 'raksmey-and-pheakdey';
             const res = await fetch('/api/rsvp', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
-                invitationCode: code,
+                invitationCode: invitationCode || undefined,
                 guestName: nameInput.value.trim(),
                 eventSlug: s,
-                rsvpStatus: statusRadio ? statusRadio.value : 'ATTENDING',
-                attendeesCount: countSelect ? parseInt(countSelect.value, 10) : 1,
+                rsvpStatus: rsvpStatusVal,
+                attendeesCount: selectedCount,
                 notes: notesInput.value.trim()
               })
             });
-            const data = await res.json();
-            if (data.success) {
-              rsvpMsg.textContent = '✓ ការឆ្លើយតប RSVP ត្រូវបានកត់ត្រាដោយជោគជ័យ!';
-              rsvpMsg.style.display = 'block';
+            let data = null;
+            try { data = await res.json(); } catch {}
+
+            if (res.ok && data && data.success && data.guest) {
+              if (data.guest.invitationCode) {
+                invitationCode = data.guest.invitationCode;
+              }
+              activeGuestInfo.rsvpStatus = data.guest.rsvpStatus;
+              activeGuestInfo.attendeesCount = Number(data.guest.attendeesCount || 0);
+              if (data.guest.maxGuests) {
+                activeGuestInfo.maxGuests = Number(data.guest.maxGuests);
+              }
+              applyGuestDOM();
+
+              const retStatus = data.guest.rsvpStatus;
+              const retCount = Number(data.guest.attendeesCount ?? 0);
+              if (rsvpMsg) {
+                if (isEn) {
+                  rsvpMsg.textContent = retStatus === 'ATTENDING'
+                    ? `✓ RSVP confirmed: Attending (${retCount} ${retCount === 1 ? 'guest' : 'guests'})`
+                    : `✓ RSVP recorded: Declined (${retCount} guests)`;
+                } else {
+                  rsvpMsg.textContent = retStatus === 'ATTENDING'
+                    ? `✓ ការឆ្លើយតបត្រូវបានកត់ត្រា៖ ចូលរួម (${toKmNum(retCount)} នាក់)`
+                    : `✓ ការឆ្លើយតបត្រូវបានកត់ត្រា៖ មិនអាចចូលរួម (${toKmNum(retCount)} នាក់)`;
+                }
+                rsvpMsg.style.color = '#4ade80';
+                rsvpMsg.style.display = 'block';
+              }
             } else {
-              alert(data.error || 'RSVP failed');
+              if (rsvpMsg) {
+                rsvpMsg.textContent = (data && data.error)
+                  ? String(data.error)
+                  : (isEn ? 'Could not save RSVP. Please try again.' : 'មិនអាចកត់ត្រាការឆ្លើយតបបានទេ។ សូមសាកល្បងម្ដងទៀត។');
+                rsvpMsg.style.color = '#fca5a5';
+                rsvpMsg.style.display = 'block';
+              }
             }
           } catch (err) {
-            alert('Error submitting RSVP');
+            if (rsvpMsg) {
+              rsvpMsg.textContent = isEn
+                ? 'Network error while submitting RSVP. Please try again.'
+                : 'មានបញ្ហាបណ្ដាញពេលផ្ញើការឆ្លើយតប។ សូមសាកល្បងម្ដងទៀត។';
+              rsvpMsg.style.color = '#fca5a5';
+              rsvpMsg.style.display = 'block';
+            }
           } finally {
             submitBtn.disabled = false;
           }

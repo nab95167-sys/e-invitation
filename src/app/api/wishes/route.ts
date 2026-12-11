@@ -83,13 +83,11 @@ export async function POST(req: NextRequest) {
     }
 
     if (!event) {
-      event = await prisma.event.findFirst({
-        orderBy: { updatedAt: "desc" },
-      });
+      return NextResponse.json({ error: "Event not found" }, { status: 404 });
     }
 
-    if (!event) {
-      return NextResponse.json({ error: "Event not found" }, { status: 404 });
+    if (!session && !event.isPublished) {
+      return NextResponse.json({ error: "Wishes are not public for this event." }, { status: 403 });
     }
 
     const cleanName = sanitizeString(senderName.trim());
